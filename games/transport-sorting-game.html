@@ -125,19 +125,23 @@
   .cloud{position:absolute; font-size:30px; opacity:.9; pointer-events:none;}
   .wave-deco{position:absolute; font-size:20px; opacity:.35; pointer-events:none; color:#fff;}
 
-  /* placed vehicles */
+  /* placed vehicles: outer .placed is JS-driven (left position + facing flip),
+     inner .placed-inner keeps a small idle wobble via CSS animation. */
   .placed{
     position:absolute;
     font-size:34px;
     pointer-events:none;
     filter:drop-shadow(0 3px 5px rgba(0,0,0,.25));
+    will-change:left,transform;
   }
-  .placed.road-anim{ animation:driveLoop 3.2s ease-in-out infinite; bottom:8%; }
-  .placed.sea-anim{ animation:bobLoop 2.6s ease-in-out infinite; }
-  .placed.sky-anim{ animation:flyLoop 6s ease-in-out infinite; }
-  @keyframes driveLoop{0%{transform:translateX(0)}50%{transform:translateX(30px)}100%{transform:translateX(0)}}
+  .placed-inner{ display:block; }
+  .placed.road-anim .placed-inner{ animation:bounceLoop 1.4s ease-in-out infinite; }
+  .placed.sea-anim .placed-inner{ animation:bobLoop 2.6s ease-in-out infinite; }
+  .placed.sky-anim .placed-inner{ animation:driftLoop 3.4s ease-in-out infinite; }
+  @keyframes bounceLoop{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   @keyframes bobLoop{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(3deg)}}
-  @keyframes flyLoop{0%{transform:translate(0,0)}50%{transform:translate(24px,-10px)}100%{transform:translate(0,0)}}
+  @keyframes driftLoop{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .balloon-icon{ width:1em; height:1em; display:block; }
 
   /* draggable staged item */
   #stage{
@@ -185,18 +189,6 @@
   #feedback.show{opacity:1; transform:translateX(-50%) translateY(0);}
   #feedback.good{background:var(--success-bg); color:var(--success); border:2px solid var(--success);}
   #feedback.bad{background:var(--oops-bg); color:var(--oops); border:2px solid var(--oops);}
-
-  #sentence-banner{
-    position:absolute; z-index:50;
-    left:50%; bottom:16%; transform:translateX(-50%) translateY(10px);
-    font-family:'Varela Round',sans-serif; font-size:clamp(16px,3.4vw,24px);
-    padding:10px 24px; border-radius:24px;
-    background:rgba(11,79,108,.92); color:#fff;
-    box-shadow:var(--shadow);
-    opacity:0; pointer-events:none;
-    transition:opacity .25s, transform .25s;
-  }
-  #sentence-banner.show{opacity:1; transform:translateX(-50%) translateY(0);}
 
   #end-screen{
     position:absolute; inset:0; z-index:60;
@@ -253,7 +245,6 @@
     </div>
 
     <div id="feedback"></div>
-    <div id="sentence-banner"></div>
   </div>
 
   <div id="end-screen">
@@ -268,21 +259,28 @@
 
 <script>
 (function(){
+  const BALLOON_ICON = '<svg class="balloon-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'
+    + '<ellipse cx="12" cy="9" rx="7" ry="8" fill="#FF7043"/>'
+    + '<path d="M6.5 8.5 Q12 12.5 17.5 8.5" stroke="#D84315" stroke-width="0.8" fill="none"/>'
+    + '<path d="M9.5 16.5 L8 19.5 M14.5 16.5 L16 19.5" stroke="#5D4037" stroke-width="0.8" fill="none"/>'
+    + '<rect x="8.5" y="19.3" width="7" height="3.2" rx="0.8" fill="#8D6E63"/>'
+    + '</svg>';
+
   const ITEMS = [
-    {emoji:'⛵', name:'סירת מפרש', category:'sea', sentence:'סירת המפרש שטה בים'},
-    {emoji:'🚤', name:'סירת מנוע', category:'sea', sentence:'סירת המנוע שטה בים'},
-    {emoji:'🛥️', name:'יאכטה', category:'sea', sentence:'היאכטה שטה בים'},
-    {emoji:'🛳️', name:'ספינת נוסעים', category:'sea', sentence:'ספינת הנוסעים שטה בים'},
-    {emoji:'🚢', name:'אוניית משא', category:'sea', sentence:'אוניית המשא שטה בים'},
-    {emoji:'🚗', name:'מכונית', category:'road', sentence:'המכונית נוסעת בכביש'},
-    {emoji:'🚌', name:'אוטובוס', category:'road', sentence:'האוטובוס נוסע בכביש'},
-    {emoji:'🚚', name:'משאית', category:'road', sentence:'המשאית נוסעת בכביש'},
-    {emoji:'🏍️', name:'אופנוע', category:'road', sentence:'האופנוע נוסע בכביש'},
-    {emoji:'🚲', name:'אופניים', category:'road', sentence:'האופניים נוסעים בכביש'},
-    {emoji:'🚓', name:'ניידת משטרה', category:'road', sentence:'ניידת המשטרה נוסעת בכביש'},
-    {emoji:'✈️', name:'מטוס', category:'sky', sentence:'המטוס טס בשמיים'},
-    {emoji:'🚁', name:'מסוק', category:'sky', sentence:'המסוק טס בשמיים'},
-    {emoji:'🎈', name:'כדור פורח', category:'sky', sentence:'הכדור הפורח עף בשמיים'},
+    {emoji:'⛵', name:'סירת מפרש', category:'sea'},
+    {emoji:'🚤', name:'סירת מנוע', category:'sea'},
+    {emoji:'🛥️', name:'יאכטה', category:'sea'},
+    {emoji:'🛳️', name:'ספינת נוסעים', category:'sea'},
+    {emoji:'🚢', name:'אוניית משא', category:'sea'},
+    {emoji:'🚗', name:'מכונית', category:'road'},
+    {emoji:'🚌', name:'אוטובוס', category:'road'},
+    {emoji:'🚚', name:'משאית', category:'road'},
+    {emoji:'🏍️', name:'אופנוע', category:'road'},
+    {emoji:'🚲', name:'אופניים', category:'road'},
+    {emoji:'🚓', name:'ניידת משטרה', category:'road'},
+    {emoji:'✈️', name:'מטוס', category:'sky'},
+    {emoji:'🚁', name:'מסוק', category:'sky'},
+    {name:'כדור פורח', category:'sky', html:BALLOON_ICON},
   ];
 
   const CATEGORY_NAME = {sea:'לים', road:'לכביש', sky:'לשמיים'};
@@ -305,7 +303,6 @@
   const itemEmoji = document.getElementById('item-emoji');
   const itemName = document.getElementById('item-name');
   const feedback = document.getElementById('feedback');
-  const sentenceBanner = document.getElementById('sentence-banner');
   const progressText = document.getElementById('progress-text');
   const scene = document.getElementById('scene');
   const zones = Array.from(document.querySelectorAll('.zone'));
@@ -353,44 +350,14 @@
     }catch(e){}
   }
 
-  // Speak a Hebrew SVO sentence describing the vehicle whenever it's placed
-  // correctly, so kids hear the word used in a real subject-verb-object sentence.
-  let hebrewVoice = null;
-  function pickHebrewVoice(){
-    if(!('speechSynthesis' in window)) return;
-    const voices = speechSynthesis.getVoices();
-    hebrewVoice = voices.find(v=>v.lang && v.lang.toLowerCase().startsWith('he')) || null;
-  }
-  if('speechSynthesis' in window){
-    pickHebrewVoice();
-    speechSynthesis.onvoiceschanged = pickHebrewVoice;
-  }
-  function speakSentence(text){
-    if(!('speechSynthesis' in window)) return;
-    try{
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'he-IL';
-      if(hebrewVoice) u.voice = hebrewVoice;
-      u.rate = 0.9;
-      speechSynthesis.speak(u);
-    }catch(e){}
-  }
-
-  function showSentenceBanner(text){
-    sentenceBanner.textContent = text;
-    sentenceBanner.classList.add('show');
-    clearTimeout(showSentenceBanner._t);
-    showSentenceBanner._t = setTimeout(()=>{ sentenceBanner.classList.remove('show'); }, 2200);
-  }
-
   function loadCurrentItem(){
     if(idx >= queue.length){
       showEnd();
       return;
     }
     const item = queue[idx];
-    itemEmoji.textContent = item.emoji;
+    if(item.html){ itemEmoji.innerHTML = item.html; }
+    else { itemEmoji.textContent = item.emoji; }
     itemName.textContent = item.name;
     stage.style.left = '50%';
     stage.style.top = '14px';
@@ -406,25 +373,66 @@
     showFeedback._t = setTimeout(()=>{ feedback.classList.remove('show'); }, 1300);
   }
 
+  // Placed vehicles travel back and forth across their zone. Each mover
+  // tracks its own x position/speed/direction; a single rAF loop drives them all.
+  const ITEM_SIZE = 40;
+  const SPEED_BY_CATEGORY = {road:[55,95], sea:[25,45], sky:[20,38]};
+  const movers = [];
+  let rafId = null;
+  let lastTs = null;
+
+  function tick(ts){
+    if(lastTs == null) lastTs = ts;
+    const dt = Math.min((ts - lastTs) / 1000, 0.05);
+    lastTs = ts;
+    movers.forEach(m=>{
+      m.x += m.dir * m.speed * dt;
+      if(m.x <= m.minX){ m.x = m.minX; m.dir = 1; }
+      else if(m.x >= m.maxX){ m.x = m.maxX; m.dir = -1; }
+      m.el.style.left = m.x + 'px';
+      m.el.style.transform = m.dir === 1 ? 'scaleX(-1)' : 'scaleX(1)';
+    });
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function ensureTicking(){
+    if(rafId == null){
+      lastTs = null;
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
   function placeVehicle(item, dropX, dropY){
     const el = document.createElement('div');
     el.className = 'placed ' + item.category + '-anim';
-    el.textContent = item.emoji;
+    const inner = document.createElement('div');
+    inner.className = 'placed-inner';
+    if(item.html){ inner.innerHTML = item.html; }
+    else { inner.textContent = item.emoji; }
+    el.appendChild(inner);
+
     const zone = document.getElementById(item.category+'-zone');
     const zoneRect = zone.getBoundingClientRect();
-    let relX = Math.min(Math.max(dropX - zoneRect.left, 20), zoneRect.width-40);
+    const minX = 0, maxX = Math.max(0, zoneRect.width - ITEM_SIZE);
+    let relX = Math.min(Math.max(dropX - zoneRect.left, minX), maxX);
+    el.style.left = relX + 'px';
     if(item.category === 'road'){
-      el.style.left = relX + 'px';
-    } else if(item.category === 'sky'){
-      let relY = Math.min(Math.max(dropY - zoneRect.top, 10), zoneRect.height-40);
-      el.style.left = relX + 'px';
-      el.style.top = relY + 'px';
+      el.style.bottom = '8%';
     } else {
       let relY = Math.min(Math.max(dropY - zoneRect.top, 10), zoneRect.height-40);
-      el.style.left = relX + 'px';
       el.style.top = relY + 'px';
     }
     zone.appendChild(el);
+
+    const [minSpeed, maxSpeed] = SPEED_BY_CATEGORY[item.category];
+    movers.push({
+      el,
+      x: relX,
+      minX, maxX,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      speed: minSpeed + Math.random() * (maxSpeed - minSpeed)
+    });
+    ensureTicking();
   }
 
   function onDragStart(clientX, clientY){
@@ -477,9 +485,7 @@
       progressText.textContent = placedCount + ' / ' + ITEMS.length;
       const praises = ['כל הכבוד! 🎉','מעולה! ✨','נכון מאוד! 👏','יופי! 🌟'];
       showFeedback(praises[Math.floor(Math.random()*praises.length)], true);
-      showSentenceBanner(item.sentence);
       playTone(true);
-      speakSentence(item.sentence);
       idx++;
       setTimeout(loadCurrentItem, 550);
     } else if(target){
@@ -524,6 +530,7 @@
 
   restartBtn.addEventListener('click', ()=>{
     document.querySelectorAll('.placed').forEach(el=>el.remove());
+    movers.length = 0;
     queue = shuffle(ITEMS);
     idx = 0;
     placedCount = 0;

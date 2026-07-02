@@ -129,7 +129,7 @@
      inner .placed-inner keeps a small idle wobble via CSS animation. */
   .placed{
     position:absolute;
-    font-size:34px;
+    font-size:52px;
     pointer-events:none;
     filter:drop-shadow(0 3px 5px rgba(0,0,0,.25));
     will-change:left,transform;
@@ -375,7 +375,7 @@
 
   // Placed vehicles travel back and forth across their zone. Each mover
   // tracks its own x position/speed/direction; a single rAF loop drives them all.
-  const ITEM_SIZE = 40;
+  const ITEM_SIZE = 58;
   const SPEED_BY_CATEGORY = {road:[55,95], sea:[25,45], sky:[20,38]};
   const movers = [];
   let rafId = null;
@@ -419,7 +419,7 @@
     if(item.category === 'road'){
       el.style.bottom = '8%';
     } else {
-      let relY = Math.min(Math.max(dropY - zoneRect.top, 10), zoneRect.height-40);
+      let relY = Math.min(Math.max(dropY - zoneRect.top, 10), zoneRect.height-ITEM_SIZE);
       el.style.top = relY + 'px';
     }
     zone.appendChild(el);
@@ -437,15 +437,34 @@
 
   function onDragStart(clientX, clientY){
     dragging = true;
+    // #stage is positioned absolute within #scene, so its left/top must be set
+    // relative to #scene's box, not the viewport-relative getBoundingClientRect().
+    const sceneRect = scene.getBoundingClientRect();
     const rect = stage.getBoundingClientRect();
     stageBaseLeft = rect.left;
     stageBaseTop = rect.top;
     startX = clientX; startY = clientY;
-    origX = rect.left; origY = rect.top;
+    origX = rect.left - sceneRect.left;
+    origY = rect.top - sceneRect.top;
     stage.style.transform = 'none';
     stage.style.left = origX + 'px';
     stage.style.top = origY + 'px';
     itemCard.classList.add('dragging');
+  }
+
+  // A zone counts as touched if ANY part of the dragged card overlaps it, not
+  // just the point under the cursor/finger, so an off-center grab still lands correctly.
+  function rectOverlapArea(a, b){
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return Math.max(0, w) * Math.max(0, h);
+  }
+
+  function overlappingZones(cardRect){
+    return zones
+      .map(z => ({zone: z, area: rectOverlapArea(cardRect, z.getBoundingClientRect())}))
+      .filter(o => o.area > 0)
+      .sort((a, b) => b.area - a.area);
   }
 
   function onDragMove(clientX, clientY){
@@ -457,12 +476,10 @@
     stage.style.left = curX + 'px';
     stage.style.top = curY + 'px';
 
-    const centerX = clientX;
-    const centerY = clientY;
+    const cardRect = itemCard.getBoundingClientRect();
     zones.forEach(z=>{
-      const r = z.getBoundingClientRect();
-      const inside = centerX>=r.left && centerX<=r.right && centerY>=r.top && centerY<=r.bottom;
-      z.classList.toggle('highlight', inside);
+      const overlaps = rectOverlapArea(cardRect, z.getBoundingClientRect()) > 0;
+      z.classList.toggle('highlight', overlaps);
     });
   }
 
@@ -472,15 +489,16 @@
     itemCard.classList.remove('dragging');
     zones.forEach(z=>z.classList.remove('highlight'));
 
-    const target = zones.find(z=>{
-      const r = z.getBoundingClientRect();
-      return clientX>=r.left && clientX<=r.right && clientY>=r.top && clientY<=r.bottom;
-    });
+    const cardRect = itemCard.getBoundingClientRect();
+    const overlaps = overlappingZones(cardRect);
+    const dropX = cardRect.left + cardRect.width / 2;
+    const dropY = cardRect.top + cardRect.height / 2;
 
     const item = queue[idx];
+    const correct = overlaps.find(o => o.zone.dataset.category === item.category);
 
-    if(target && target.dataset.category === item.category){
-      placeVehicle(item, clientX, clientY);
+    if(correct){
+      placeVehicle(item, dropX, dropY);
       placedCount++;
       progressText.textContent = placedCount + ' / ' + ITEMS.length;
       const praises = ['כל הכבוד! 🎉','מעולה! ✨','נכון מאוד! 👏','יופי! 🌟'];
@@ -488,7 +506,8 @@
       playTone(true);
       idx++;
       setTimeout(loadCurrentItem, 550);
-    } else if(target){
+    } else if(overlaps.length){
+      const target = overlaps[0].zone;
       showFeedback('נסה שוב, זה לא שייך ' + CATEGORY_NAME[target.dataset.category], false);
       playTone(false);
       returnToStage();

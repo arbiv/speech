@@ -84,3 +84,21 @@ test.describe('Forest route game', () => {
     await expect(page.locator('#soundToggle')).toBeVisible();
   });
 });
+
+test.describe('Plurals emoji game', () => {
+  test('loads with title and starting progress', async ({ page }) => {
+    await page.goto('/games/plurals-emoji-game.html');
+    await expect(page).toHaveTitle('משחק יחיד ורבים');
+    await expect(page.locator('#progress-text')).toContainText('פריט 1 מתוך 10');
+    await page.screenshot({ path: 'screenshots/plurals-emoji-game.png', fullPage: true });
+  });
+});
+
+test.describe('Transport sorting game', () => {
+  test('loads with title and starting progress', async ({ page }) => {
+    await page.goto('/games/transport-sorting-game.html');
+    await expect(page).toHaveTitle('לאן שייך כלי התחבורה?');
+    await expect(page.locator('#progress-text')).toContainText('0 / 14');
+    await page.screenshot({ path: 'screenshots/transport-sorting-game.png', fullPage: true });
+  });
+});

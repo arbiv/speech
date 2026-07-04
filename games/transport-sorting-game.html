@@ -267,21 +267,31 @@
     + '</svg>';
 
   const ITEMS = [
-    {emoji:'⛵', name:'סירת מפרש', category:'sea'},
-    {emoji:'🚤', name:'סירת מנוע', category:'sea'},
-    {emoji:'🛥️', name:'יאכטה', category:'sea'},
-    {emoji:'🛳️', name:'ספינת נוסעים', category:'sea'},
-    {emoji:'🚢', name:'אוניית משא', category:'sea'},
-    {emoji:'🚗', name:'מכונית', category:'road'},
-    {emoji:'🚌', name:'אוטובוס', category:'road'},
-    {emoji:'🚚', name:'משאית', category:'road'},
-    {emoji:'🏍️', name:'אופנוע', category:'road'},
-    {emoji:'🚲', name:'אופניים', category:'road'},
-    {emoji:'🚓', name:'ניידת משטרה', category:'road'},
-    {emoji:'✈️', name:'מטוס', category:'sky'},
-    {emoji:'🚁', name:'מסוק', category:'sky'},
-    {name:'כדור פורח', category:'sky', html:BALLOON_ICON},
+    {id:'sailboat',        emoji:'⛵', name:'סירת מפרש', category:'sea'},
+    {id:'motorboat',       emoji:'🚤', name:'סירת מנוע', category:'sea'},
+    {id:'yacht',           emoji:'🛥️', name:'יאכטה', category:'sea'},
+    {id:'cruise-ship',     emoji:'🛳️', name:'ספינת נוסעים', category:'sea'},
+    {id:'cargo-ship',      emoji:'🚢', name:'אוניית משא', category:'sea'},
+    {id:'car',             emoji:'🚗', name:'מכונית', category:'road'},
+    {id:'bus',             emoji:'🚌', name:'אוטובוס', category:'road'},
+    {id:'truck',           emoji:'🚚', name:'משאית', category:'road'},
+    {id:'motorcycle',      emoji:'🏍️', name:'אופנוע', category:'road'},
+    {id:'bicycle',         emoji:'🚲', name:'אופניים', category:'road'},
+    {id:'police-car',      emoji:'🚓', name:'ניידת משטרה', category:'road'},
+    {id:'airplane',        emoji:'✈️', name:'מטוס', category:'sky'},
+    {id:'helicopter',      emoji:'🚁', name:'מסוק', category:'sky'},
+    {id:'hot-air-balloon', name:'כדור פורח', category:'sky', html:BALLOON_ICON},
   ];
+
+  // Sentences recorded via admin/vehicles-recorder.html live on the
+  // `recordings` branch, not this one, so kids always hear the latest
+  // take without a code deploy. Missing/unsupported files just stay silent.
+  const RECORDINGS_BASE = 'https://raw.githubusercontent.com/arbiv/speech/recordings/audio/vehicles/';
+  function playRecordedSentence(item){
+    if(!item.id) return;
+    const audio = new Audio(RECORDINGS_BASE + item.id + '.webm');
+    audio.play().catch(()=>{});
+  }
 
   const CATEGORY_NAME = {sea:'לים', road:'לכביש', sky:'לשמיים'};
 
@@ -504,6 +514,7 @@
       const praises = ['כל הכבוד! 🎉','מעולה! ✨','נכון מאוד! 👏','יופי! 🌟'];
       showFeedback(praises[Math.floor(Math.random()*praises.length)], true);
       playTone(true);
+      playRecordedSentence(item);
       idx++;
       setTimeout(loadCurrentItem, 550);
     } else if(overlaps.length){

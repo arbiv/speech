@@ -1,0 +1,16 @@
+name = "speech-vehicles-admin"
+main = "index.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+# Origin allowed to call this Worker (CORS). Update to match wherever
+# admin/vehicles-recorder.html is actually served from, then redeploy.
+ALLOWED_ORIGIN = "https://arbiv.github.io"
+GITHUB_OWNER = "arbiv"
+GITHUB_REPO = "speech"
+GITHUB_BRANCH = "recordings"
+
+# Secrets (never put these here) — set once via:
+#   wrangler secret put ADMIN_PASSWORD
+#   wrangler secret put GITHUB_TOKEN
+#   wrangler secret put SESSION_SECRET

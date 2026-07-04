@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>הקלטת משפטים - כלי תחבורה (ניהול)</title>
+<style>
+  :root{
+    --ink:#1F2A33;
+    --bg:#F4F6F8;
+    --card:#FFFFFF;
+    --accent:#0B4F6C;
+    --ok:#2E7D32;
+    --ok-bg:#E8F8E9;
+    --err:#C62828;
+    --err-bg:#FDECEA;
+    --border:#DCE3E8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Segoe UI',Heebo,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+    min-height:100vh;
+  }
+  header{
+    background:var(--accent); color:#fff; padding:18px 20px;
+  }
+  header h1{margin:0; font-size:20px;}
+  header p{margin:4px 0 0; font-size:13px; opacity:.85;}
+  main{max-width:720px; margin:0 auto; padding:20px 16px 60px;}
+
+  #login-view{max-width:340px; margin:60px auto; text-align:center;}
+  #login-view input{
+    width:100%; padding:10px 12px; font-size:16px;
+    border:1px solid var(--border); border-radius:8px; margin-bottom:10px;
+  }
+  #login-view button{
+    width:100%; padding:10px 12px; font-size:15px; border:none; border-radius:8px;
+    background:var(--accent); color:#fff; cursor:pointer;
+  }
+  #login-error{color:var(--err); font-size:13px; min-height:18px; margin-top:8px;}
+
+  .vehicle-card{
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:14px 16px; margin-bottom:12px;
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+  }
+  .vehicle-emoji{font-size:32px; width:44px; text-align:center;}
+  .vehicle-info{flex:1; min-width:180px;}
+  .vehicle-name{font-weight:600; font-size:15px;}
+  .vehicle-sentence{font-size:13px; color:#556; margin-top:2px;}
+  .vehicle-actions{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .vehicle-status{width:100%; font-size:12px; margin-top:4px; min-height:16px;}
+  .vehicle-status.ok{color:var(--ok);}
+  .vehicle-status.err{color:var(--err);}
+
+  button.action{
+    padding:7px 12px; font-size:13px; border-radius:8px; border:1px solid var(--border);
+    background:#fff; cursor:pointer;
+  }
+  button.action.primary{background:var(--accent); color:#fff; border-color:var(--accent);}
+  button.action.recording{background:var(--err); color:#fff; border-color:var(--err);}
+  button.action:disabled{opacity:.5; cursor:not-allowed;}
+
+  #global-note{
+    font-size:13px; background:var(--ok-bg); color:var(--ok);
+    border:1px solid #bfe4c0; border-radius:8px; padding:8px 12px; margin-bottom:16px;
+    display:none;
+  }
+  #unsupported-note{
+    font-size:13px; background:var(--err-bg); color:var(--err);
+    border:1px solid #f3c2bd; border-radius:8px; padding:8px 12px; margin-bottom:16px;
+    display:none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>הקלטת משפטים למשחק כלי התחבורה</h1>
+  <p>עמוד ניהול פנימי — אינו מקושר מהאתר</p>
+</header>
+
+<main>
+  <div id="login-view">
+    <p>יש להזין סיסמת ניהול כדי להמשיך</p>
+    <input id="password-input" type="password" placeholder="סיסמה" autocomplete="current-password">
+    <button id="login-btn" class="action primary">כניסה</button>
+    <div id="login-error"></div>
+  </div>
+
+  <div id="recorder-view" style="display:none;">
+    <div id="unsupported-note">הדפדפן הזה לא תומך בהקלטת אודיו (MediaRecorder). יש להשתמש ב-Chrome, Firefox או Edge.</div>
+    <div id="global-note"></div>
+    <div id="vehicle-list"></div>
+  </div>
+</main>
+
+<script>
+(function(){
+  // Fill in after `wrangler deploy` (see worker/README notes) — the
+  // workers.dev subdomain is account-specific and only known post-deploy.
+  const WORKER_URL = 'https://speech-vehicles-admin.YOUR-SUBDOMAIN.workers.dev';
+
+  const GITHUB_OWNER = 'arbiv';
+  const GITHUB_REPO = 'speech';
+  const RECORDINGS_BRANCH = 'recordings';
+  const RAW_BASE = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${RECORDINGS_BRANCH}/audio/vehicles/`;
+  const SESSION_KEY = 'vehiclesAdminSession';
+
+  const VEHICLES = [
+    {id:'sailboat',        emoji:'⛵',  name:'סירת מפרש',     sentence:'סירת המפרש שטה בים'},
+    {id:'motorboat',       emoji:'🚤',  name:'סירת מנוע',     sentence:'סירת המנוע שטה בים'},
+    {id:'yacht',           emoji:'🛥️', name:'יאכטה',          sentence:'היאכטה שטה בים'},
+    {id:'cruise-ship',     emoji:'🛳️', name:'ספינת נוסעים',   sentence:'ספינת הנוסעים שטה בים'},
+    {id:'cargo-ship',      emoji:'🚢',  name:'אוניית משא',     sentence:'אוניית המשא שטה בים'},
+    {id:'car',             emoji:'🚗',  name:'מכונית',         sentence:'המכונית נוסעת בכביש'},
+    {id:'bus',             emoji:'🚌',  name:'אוטובוס',        sentence:'האוטובוס נוסע בכביש'},
+    {id:'truck',           emoji:'🚚',  name:'משאית',          sentence:'המשאית נוסעת בכביש'},
+    {id:'motorcycle',      emoji:'🏍️', name:'אופנוע',         sentence:'האופנוע נוסע בכביש'},
+    {id:'bicycle',         emoji:'🚲',  name:'אופניים',        sentence:'האופניים נוסעים בכביש'},
+    {id:'police-car',      emoji:'🚓',  name:'ניידת משטרה',    sentence:'ניידת המשטרה נוסעת בכביש'},
+    {id:'airplane',        emoji:'✈️',  name:'מטוס',           sentence:'המטוס טס בשמיים'},
+    {id:'helicopter',      emoji:'🚁',  name:'מסוק',           sentence:'המסוק טס בשמיים'},
+    {id:'hot-air-balloon', emoji:'🎈',  name:'כדור פורח',      sentence:'הכדור הפורח עף בשמיים'},
+  ];
+
+  const loginView = document.getElementById('login-view');
+  const recorderView = document.getElementById('recorder-view');
+  const passwordInput = document.getElementById('password-input');
+  const loginBtn = document.getElementById('login-btn');
+  const loginError = document.getElementById('login-error');
+  const vehicleList = document.getElementById('vehicle-list');
+  const unsupportedNote = document.getElementById('unsupported-note');
+  const globalNote = document.getElementById('global-note');
+
+  function getSession(){
+    try{
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if(!raw) return null;
+      const session = JSON.parse(raw);
+      if(!session.token || !session.exp || Date.now() >= session.exp) return null;
+      return session;
+    }catch(e){ return null; }
+  }
+  function setSession(session){ sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
+  function clearSession(){ sessionStorage.removeItem(SESSION_KEY); }
+
+  function showRecorder(){
+    loginView.style.display = 'none';
+    recorderView.style.display = 'block';
+    buildVehicleList();
+  }
+  function showLogin(message){
+    clearSession();
+    recorderView.style.display = 'none';
+    loginView.style.display = 'block';
+    loginError.textContent = message || '';
+  }
+
+  async function login(){
+    const password = passwordInput.value;
+    if(!password) return;
+    loginBtn.disabled = true;
+    loginError.textContent = '';
+    try{
+      const res = await fetch(WORKER_URL + '/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({password}),
+      });
+      if(!res.ok){
+        loginError.textContent = 'סיסמה שגויה';
+        return;
+      }
+      const data = await res.json();
+      setSession({token: data.token, exp: data.exp});
+      passwordInput.value = '';
+      showRecorder();
+    }catch(e){
+      loginError.textContent = 'שגיאת תקשורת עם השרת';
+    }finally{
+      loginBtn.disabled = false;
+    }
+  }
+  loginBtn.addEventListener('click', login);
+  passwordInput.addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
+
+  // ---- Audio recording ----
+
+  function pickMimeType(){
+    if(typeof MediaRecorder === 'undefined') return null;
+    const candidates = ['audio/webm;codecs=opus', 'audio/webm'];
+    return candidates.find(t => MediaRecorder.isTypeSupported(t)) || null;
+  }
+  const MIME_TYPE = pickMimeType();
+
+  let sharedStream = null;
+  async function getMicStream(){
+    if(sharedStream) return sharedStream;
+    sharedStream = await navigator.mediaDevices.getUserMedia({audio: true});
+    return sharedStream;
+  }
+
+  function blobToBase64(blob){
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function buildVehicleList(){
+    if(!MIME_TYPE) unsupportedNote.style.display = 'block';
+    vehicleList.innerHTML = '';
+    VEHICLES.forEach(vehicle => vehicleList.appendChild(buildVehicleRow(vehicle)));
+  }
+
+  function buildVehicleRow(vehicle){
+    const card = document.createElement('div');
+    card.className = 'vehicle-card';
+
+    const emoji = document.createElement('div');
+    emoji.className = 'vehicle-emoji';
+    emoji.textContent = vehicle.emoji;
+
+    const info = document.createElement('div');
+    info.className = 'vehicle-info';
+    info.innerHTML = `<div class="vehicle-name">${vehicle.name}</div>
+      <div class="vehicle-sentence">${vehicle.sentence}</div>`;
+
+    const actions = document.createElement('div');
+    actions.className = 'vehicle-actions';
+
+    const playBtn = document.createElement('button');
+    playBtn.className = 'action';
+    playBtn.textContent = '🔊 השמע קול קיים';
+
+    const recordBtn = document.createElement('button');
+    recordBtn.className = 'action';
+    recordBtn.textContent = '🎙 הקלט';
+    recordBtn.disabled = !MIME_TYPE;
+
+    const previewAudio = document.createElement('audio');
+    previewAudio.style.display = 'none';
+    previewAudio.controls = true;
+
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'action primary';
+    saveBtn.textContent = '💾 שמור';
+    saveBtn.style.display = 'none';
+
+    const status = document.createElement('div');
+    status.className = 'vehicle-status';
+
+    actions.append(playBtn, recordBtn, saveBtn, previewAudio);
+    card.append(emoji, info, actions, status);
+
+    let mediaRecorder = null;
+    let chunks = [];
+    let recordedBlob = null;
+
+    playBtn.addEventListener('click', async () => {
+      status.textContent = '';
+      status.className = 'vehicle-status';
+      if(recordedBlob){
+        new Audio(URL.createObjectURL(recordedBlob)).play();
+        return;
+      }
+      try{
+        const res = await fetch(RAW_BASE + vehicle.id + '.webm', {cache: 'no-store'});
+        if(res.ok){
+          const blob = await res.blob();
+          new Audio(URL.createObjectURL(blob)).play();
+          return;
+        }
+      }catch(e){ /* fall through to TTS */ }
+      if('speechSynthesis' in window){
+        const utterance = new SpeechSynthesisUtterance(vehicle.sentence);
+        utterance.lang = 'he-IL';
+        speechSynthesis.cancel();
+        speechSynthesis.speak(utterance);
+      }else{
+        status.textContent = 'אין הקלטה קיימת ואין תמיכה בהקראה';
+        status.className = 'vehicle-status err';
+      }
+    });
+
+    recordBtn.addEventListener('click', async () => {
+      if(mediaRecorder && mediaRecorder.state === 'recording'){
+        mediaRecorder.stop();
+        return;
+      }
+      try{
+        const stream = await getMicStream();
+        chunks = [];
+        mediaRecorder = new MediaRecorder(stream, {mimeType: MIME_TYPE});
+        mediaRecorder.ondataavailable = e => { if(e.data.size > 0) chunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          recordedBlob = new Blob(chunks, {type: MIME_TYPE});
+          previewAudio.src = URL.createObjectURL(recordedBlob);
+          previewAudio.style.display = 'inline-block';
+          saveBtn.style.display = 'inline-block';
+          recordBtn.textContent = '🎙 הקלט מחדש';
+          recordBtn.classList.remove('recording');
+        };
+        mediaRecorder.start();
+        recordBtn.textContent = '⏹ עצור הקלטה';
+        recordBtn.classList.add('recording');
+        status.textContent = '';
+        status.className = 'vehicle-status';
+      }catch(e){
+        status.textContent = 'לא ניתן לגשת למיקרופון';
+        status.className = 'vehicle-status err';
+      }
+    });
+
+    saveBtn.addEventListener('click', async () => {
+      const session = getSession();
+      if(!session){
+        showLogin('הפעלה פגה, יש להתחבר שוב');
+        return;
+      }
+      if(!recordedBlob) return;
+      saveBtn.disabled = true;
+      status.textContent = 'שומר...';
+      status.className = 'vehicle-status';
+      try{
+        const audioBase64 = await blobToBase64(recordedBlob);
+        const res = await fetch(WORKER_URL + '/save', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({vehicleId: vehicle.id, audioBase64, token: session.token}),
+        });
+        if(res.status === 401){
+          showLogin('הפעלה פגה, יש להתחבר שוב');
+          return;
+        }
+        if(!res.ok){
+          const err = await res.json().catch(() => ({}));
+          status.textContent = 'שגיאה בשמירה: ' + (err.error || res.status);
+          status.className = 'vehicle-status err';
+          return;
+        }
+        status.textContent = 'נשמר בהצלחה ✅';
+        status.className = 'vehicle-status ok';
+      }catch(e){
+        status.textContent = 'שגיאת תקשורת עם השרת';
+        status.className = 'vehicle-status err';
+      }finally{
+        saveBtn.disabled = false;
+      }
+    });
+
+    return card;
+  }
+
+  // ---- Init ----
+  if(getSession()){
+    showRecorder();
+  }else{
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>

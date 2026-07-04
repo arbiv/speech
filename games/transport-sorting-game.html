@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>לאן שייך כלי התחבורה?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Heebo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky-top:#8FD3F4;
+    --sky-bottom:#C7ECFF;
+    --sea-top:#1E88E5;
+    --sea-bottom:#0B4F8A;
+    --road-color:#5B5F66;
+    --road-line:#FFD54F;
+    --sun:#FFD54F;
+    --card:#FFFDF7;
+    --ink:#1F2A33;
+    --success:#43A047;
+    --success-bg:#E8F8E9;
+    --oops:#EF6C4E;
+    --oops-bg:#FFF0EA;
+    --shadow: 0 8px 20px rgba(15,40,60,.18);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+  html,body{
+    height:100%;
+    margin:0;
+    overflow:hidden;
+    overscroll-behavior:none;
+    font-family:'Heebo',sans-serif;
+    color:var(--ink);
+    position:fixed;
+    inset:0;
+    width:100%;
+  }
+  body{touch-action:none;}
+
+  #app{
+    position:relative;width:100%;
+    height:100vh;
+    height:calc(var(--vh, 1vh) * 100);
+    display:flex;flex-direction:column;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+    padding-left:env(safe-area-inset-left);
+    padding-right:env(safe-area-inset-right);
+  }
+
+  header{
+    padding:10px 18px 8px;
+    text-align:center;
+    background:linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.55));
+    position:relative;
+    z-index:20;
+  }
+  header h1{
+    font-family:'Varela Round',sans-serif;
+    font-size:clamp(18px,3.2vw,28px);
+    margin:0 0 2px;
+    color:#0B4F6C;
+  }
+  header p{margin:0;font-size:clamp(12px,2vw,15px);color:#3A4A52;}
+
+  #progress-wrap{
+    position:absolute; top:12px; left:16px; z-index:25;
+    background:var(--card); border-radius:20px; padding:6px 14px;
+    box-shadow:var(--shadow); font-family:'Varela Round',sans-serif;
+    font-size:15px; display:flex; align-items:center; gap:6px;
+  }
+  #progress-wrap .star{color:var(--sun);}
+
+  #scene{
+    position:relative;
+    flex:1;
+    width:100%;
+    overflow:hidden;
+  }
+
+  .zone{
+    position:absolute; left:0; width:100%;
+    display:flex; align-items:center; justify-content:center;
+    transition:filter .25s, transform .15s;
+  }
+  #sky-zone{
+    top:0; height:34%;
+    background:linear-gradient(180deg,var(--sky-top),var(--sky-bottom));
+  }
+  #road-zone{
+    top:34%; height:30%;
+    background:linear-gradient(180deg,#6b6f77,var(--road-color));
+  }
+  #road-zone::after{
+    content:"";
+    position:absolute; top:50%; left:0; width:100%; height:6px;
+    transform:translateY(-50%);
+    background-image:repeating-linear-gradient(90deg,var(--road-line) 0 40px, transparent 40px 70px);
+    opacity:.9;
+  }
+  #sea-zone{
+    top:64%; height:36%;
+    background:linear-gradient(180deg,var(--sea-top),var(--sea-bottom));
+  }
+  .zone.highlight{filter:brightness(1.12);}
+  .zone-label{
+    position:absolute; top:8px; right:14px;
+    font-family:'Varela Round',sans-serif;
+    font-size:14px; color:rgba(255,255,255,.85);
+    text-shadow:0 1px 3px rgba(0,0,0,.35);
+    pointer-events:none;
+  }
+
+  .sun{
+    position:absolute; top:10%; left:8%; font-size:46px;
+    filter:drop-shadow(0 4px 8px rgba(0,0,0,.15));
+    animation:pulse 4s ease-in-out infinite;
+    pointer-events:none;
+  }
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .cloud{position:absolute; font-size:30px; opacity:.9; pointer-events:none;}
+  .wave-deco{position:absolute; font-size:20px; opacity:.35; pointer-events:none; color:#fff;}
+
+  /* placed vehicles: outer .placed is JS-driven (left position + facing flip),
+     inner .placed-inner keeps a small idle wobble via CSS animation. */
+  .placed{
+    position:absolute;
+    font-size:52px;
+    pointer-events:none;
+    filter:drop-shadow(0 3px 5px rgba(0,0,0,.25));
+    will-change:left,transform;
+  }
+  .placed-inner{ display:block; }
+  .placed.road-anim .placed-inner{ animation:bounceLoop 1.4s ease-in-out infinite; }
+  .placed.sea-anim .placed-inner{ animation:bobLoop 2.6s ease-in-out infinite; }
+  .placed.sky-anim .placed-inner{ animation:driftLoop 3.4s ease-in-out infinite; }
+  @keyframes bounceLoop{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  @keyframes bobLoop{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(3deg)}}
+  @keyframes driftLoop{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .balloon-icon{ width:1em; height:1em; display:block; }
+
+  /* draggable staged item */
+  #stage{
+    position:absolute; z-index:40;
+    left:50%; top:14px; transform:translateX(-50%);
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    touch-action:none;
+  }
+  #item-card{
+    background:var(--card);
+    border-radius:20px;
+    box-shadow:var(--shadow);
+    padding:10px 14px;
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    cursor:grab;
+    transition:transform .18s ease, box-shadow .18s ease;
+    touch-action:none;
+  }
+  #item-card:active{cursor:grabbing;}
+  #item-card.dragging{
+    transform:scale(1.12);
+    box-shadow:0 14px 30px rgba(0,0,0,.28);
+  }
+  #item-emoji{font-size:46px; line-height:1;}
+  #item-name{font-family:'Varela Round',sans-serif; font-size:14px; color:#333;}
+  #item-hint{font-size:11px; color:#889;}
+
+  .shake{animation:shake .45s;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-10px)}
+    40%{transform:translateX(9px)}
+    60%{transform:translateX(-7px)}
+    80%{transform:translateX(5px)}
+  }
+
+  #feedback{
+    position:absolute; z-index:50;
+    left:50%; bottom:6%; transform:translateX(-50%) translateY(20px);
+    font-family:'Varela Round',sans-serif; font-size:clamp(16px,3vw,22px);
+    padding:10px 22px; border-radius:30px;
+    opacity:0; pointer-events:none;
+    transition:opacity .25s, transform .25s;
+  }
+  #feedback.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  #feedback.good{background:var(--success-bg); color:var(--success); border:2px solid var(--success);}
+  #feedback.bad{background:var(--oops-bg); color:var(--oops); border:2px solid var(--oops);}
+
+  #end-screen{
+    position:absolute; inset:0; z-index:60;
+    background:rgba(10,30,45,.55);
+    display:none; align-items:center; justify-content:center;
+    backdrop-filter: blur(2px);
+  }
+  #end-card{
+    background:var(--card); border-radius:26px; padding:34px 40px;
+    text-align:center; box-shadow:var(--shadow); max-width:90%;
+  }
+  #end-card h2{font-family:'Varela Round',sans-serif; color:#0B4F6C; margin:0 0 8px; font-size:clamp(22px,4vw,30px);}
+  #end-card p{margin:0 0 18px; color:#445; font-size:15px;}
+  #end-emojis{font-size:34px; margin-bottom:14px; letter-spacing:4px;}
+  #restart-btn{
+    font-family:'Varela Round',sans-serif; font-size:16px;
+    background:#0B4F6C; color:#fff; border:none; border-radius:24px;
+    padding:12px 26px; cursor:pointer; box-shadow:var(--shadow);
+  }
+  #restart-btn:hover{background:#0d5f83;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>לאן שייך כלי התחבורה? 🚦</h1>
+    <p>גררו כל כלי תחבורה למקום הנכון שלו – לשמיים, לכביש או לים</p>
+  </header>
+
+  <div id="progress-wrap"><span class="star">⭐</span><span id="progress-text">0 / 14</span></div>
+
+  <div id="scene">
+    <div class="zone" id="sky-zone" data-category="sky">
+      <span class="zone-label">שמיים</span>
+      <span class="sun">☀️</span>
+      <span class="cloud" style="top:20%;left:35%;">☁️</span>
+      <span class="cloud" style="top:55%;left:70%;font-size:22px;">☁️</span>
+    </div>
+    <div class="zone" id="road-zone" data-category="road">
+      <span class="zone-label">כביש</span>
+    </div>
+    <div class="zone" id="sea-zone" data-category="sea">
+      <span class="zone-label">ים</span>
+      <span class="wave-deco" style="top:15%; left:20%;">〜〜〜</span>
+      <span class="wave-deco" style="top:60%; left:60%;">〜〜〜</span>
+    </div>
+
+    <div id="stage">
+      <div id="item-card">
+        <div id="item-emoji"></div>
+        <div id="item-name"></div>
+      </div>
+      <div id="item-hint">גררו אותי למקום הנכון</div>
+    </div>
+
+    <div id="feedback"></div>
+  </div>
+
+  <div id="end-screen">
+    <div id="end-card">
+      <div id="end-emojis">🎉⭐🎉</div>
+      <h2>כל הכבוד! סיימתם את המשחק!</h2>
+      <p>מיינתם נכון את כל כלי התחבורה - לשמיים, לכביש ולים</p>
+      <button id="restart-btn">לשחק שוב</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const BALLOON_ICON = '<svg class="balloon-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'
+    + '<ellipse cx="12" cy="9" rx="7" ry="8" fill="#FF7043"/>'
+    + '<path d="M6.5 8.5 Q12 12.5 17.5 8.5" stroke="#D84315" stroke-width="0.8" fill="none"/>'
+    + '<path d="M9.5 16.5 L8 19.5 M14.5 16.5 L16 19.5" stroke="#5D4037" stroke-width="0.8" fill="none"/>'
+    + '<rect x="8.5" y="19.3" width="7" height="3.2" rx="0.8" fill="#8D6E63"/>'
+    + '</svg>';
+
+  const ITEMS = [
+    {emoji:'⛵', name:'סירת מפרש', category:'sea'},
+    {emoji:'🚤', name:'סירת מנוע', category:'sea'},
+    {emoji:'🛥️', name:'יאכטה', category:'sea'},
+    {emoji:'🛳️', name:'ספינת נוסעים', category:'sea'},
+    {emoji:'🚢', name:'אוניית משא', category:'sea'},
+    {emoji:'🚗', name:'מכונית', category:'road'},
+    {emoji:'🚌', name:'אוטובוס', category:'road'},
+    {emoji:'🚚', name:'משאית', category:'road'},
+    {emoji:'🏍️', name:'אופנוע', category:'road'},
+    {emoji:'🚲', name:'אופניים', category:'road'},
+    {emoji:'🚓', name:'ניידת משטרה', category:'road'},
+    {emoji:'✈️', name:'מטוס', category:'sky'},
+    {emoji:'🚁', name:'מסוק', category:'sky'},
+    {name:'כדור פורח', category:'sky', html:BALLOON_ICON},
+  ];
+
+  const CATEGORY_NAME = {sea:'לים', road:'לכביש', sky:'לשמיים'};
+
+  function shuffle(arr){
+    const a = arr.slice();
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]]=[a[j],a[i]];
+    }
+    return a;
+  }
+
+  let queue = shuffle(ITEMS);
+  let idx = 0;
+  let placedCount = 0;
+
+  const stage = document.getElementById('stage');
+  const itemCard = document.getElementById('item-card');
+  const itemEmoji = document.getElementById('item-emoji');
+  const itemName = document.getElementById('item-name');
+  const feedback = document.getElementById('feedback');
+  const progressText = document.getElementById('progress-text');
+  const scene = document.getElementById('scene');
+  const zones = Array.from(document.querySelectorAll('.zone'));
+  const endScreen = document.getElementById('end-screen');
+  const restartBtn = document.getElementById('restart-btn');
+
+  let dragging = false;
+  let startX=0, startY=0, origX=0, origY=0, curX=0, curY=0;
+  let stageBaseLeft=0, stageBaseTop=0;
+
+  // iOS/iPadOS Safari only allows AudioContext to start/resume inside a real
+  // user gesture, and repeatedly creating new contexts can silently stop
+  // working after a while. So we create ONE context lazily and reuse it.
+  let audioCtx = null;
+  function unlockAudio(){
+    if(!audioCtx){
+      try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+      catch(e){ return; }
+    }
+    if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
+  }
+
+  function playTone(good){
+    if(!audioCtx) return;
+    try{
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      o.type = 'sine';
+      const now = audioCtx.currentTime;
+      if(good){
+        o.frequency.setValueAtTime(523.25, now);
+        o.frequency.setValueAtTime(659.25, now+0.1);
+        o.frequency.setValueAtTime(783.99, now+0.2);
+        g.gain.setValueAtTime(0.15, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now+0.5);
+        o.start(now); o.stop(now+0.5);
+      } else {
+        o.frequency.setValueAtTime(220, now);
+        o.frequency.setValueAtTime(180, now+0.15);
+        g.gain.setValueAtTime(0.12, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now+0.35);
+        o.start(now); o.stop(now+0.35);
+      }
+    }catch(e){}
+  }
+
+  function loadCurrentItem(){
+    if(idx >= queue.length){
+      showEnd();
+      return;
+    }
+    const item = queue[idx];
+    if(item.html){ itemEmoji.innerHTML = item.html; }
+    else { itemEmoji.textContent = item.emoji; }
+    itemName.textContent = item.name;
+    stage.style.left = '50%';
+    stage.style.top = '14px';
+    stage.style.transform = 'translateX(-50%)';
+    itemCard.style.transform = '';
+    itemCard.classList.remove('dragging');
+  }
+
+  function showFeedback(text, good){
+    feedback.textContent = text;
+    feedback.className = good ? 'show good' : 'show bad';
+    clearTimeout(showFeedback._t);
+    showFeedback._t = setTimeout(()=>{ feedback.classList.remove('show'); }, 1300);
+  }
+
+  // Placed vehicles travel back and forth across their zone. Each mover
+  // tracks its own x position/speed/direction; a single rAF loop drives them all.
+  const ITEM_SIZE = 58;
+  const SPEED_BY_CATEGORY = {road:[55,95], sea:[25,45], sky:[20,38]};
+  const movers = [];
+  let rafId = null;
+  let lastTs = null;
+
+  function tick(ts){
+    if(lastTs == null) lastTs = ts;
+    const dt = Math.min((ts - lastTs) / 1000, 0.05);
+    lastTs = ts;
+    movers.forEach(m=>{
+      m.x += m.dir * m.speed * dt;
+      if(m.x <= m.minX){ m.x = m.minX; m.dir = 1; }
+      else if(m.x >= m.maxX){ m.x = m.maxX; m.dir = -1; }
+      m.el.style.left = m.x + 'px';
+      m.el.style.transform = m.dir === 1 ? 'scaleX(-1)' : 'scaleX(1)';
+    });
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function ensureTicking(){
+    if(rafId == null){
+      lastTs = null;
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  function placeVehicle(item, dropX, dropY){
+    const el = document.createElement('div');
+    el.className = 'placed ' + item.category + '-anim';
+    const inner = document.createElement('div');
+    inner.className = 'placed-inner';
+    if(item.html){ inner.innerHTML = item.html; }
+    else { inner.textContent = item.emoji; }
+    el.appendChild(inner);
+
+    const zone = document.getElementById(item.category+'-zone');
+    const zoneRect = zone.getBoundingClientRect();
+    const minX = 0, maxX = Math.max(0, zoneRect.width - ITEM_SIZE);
+    let relX = Math.min(Math.max(dropX - zoneRect.left, minX), maxX);
+    el.style.left = relX + 'px';
+    if(item.category === 'road'){
+      el.style.bottom = '8%';
+    } else {
+      let relY = Math.min(Math.max(dropY - zoneRect.top, 10), zoneRect.height-ITEM_SIZE);
+      el.style.top = relY + 'px';
+    }
+    zone.appendChild(el);
+
+    const [minSpeed, maxSpeed] = SPEED_BY_CATEGORY[item.category];
+    movers.push({
+      el,
+      x: relX,
+      minX, maxX,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      speed: minSpeed + Math.random() * (maxSpeed - minSpeed)
+    });
+    ensureTicking();
+  }
+
+  function onDragStart(clientX, clientY){
+    dragging = true;
+    // #stage is positioned absolute within #scene, so its left/top must be set
+    // relative to #scene's box, not the viewport-relative getBoundingClientRect().
+    const sceneRect = scene.getBoundingClientRect();
+    const rect = stage.getBoundingClientRect();
+    stageBaseLeft = rect.left;
+    stageBaseTop = rect.top;
+    startX = clientX; startY = clientY;
+    origX = rect.left - sceneRect.left;
+    origY = rect.top - sceneRect.top;
+    stage.style.transform = 'none';
+    stage.style.left = origX + 'px';
+    stage.style.top = origY + 'px';
+    itemCard.classList.add('dragging');
+  }
+
+  // A zone counts as touched if ANY part of the dragged card overlaps it, not
+  // just the point under the cursor/finger, so an off-center grab still lands correctly.
+  function rectOverlapArea(a, b){
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return Math.max(0, w) * Math.max(0, h);
+  }
+
+  function overlappingZones(cardRect){
+    return zones
+      .map(z => ({zone: z, area: rectOverlapArea(cardRect, z.getBoundingClientRect())}))
+      .filter(o => o.area > 0)
+      .sort((a, b) => b.area - a.area);
+  }
+
+  function onDragMove(clientX, clientY){
+    if(!dragging) return;
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+    curX = origX + dx;
+    curY = origY + dy;
+    stage.style.left = curX + 'px';
+    stage.style.top = curY + 'px';
+
+    const cardRect = itemCard.getBoundingClientRect();
+    zones.forEach(z=>{
+      const overlaps = rectOverlapArea(cardRect, z.getBoundingClientRect()) > 0;
+      z.classList.toggle('highlight', overlaps);
+    });
+  }
+
+  function onDragEnd(clientX, clientY){
+    if(!dragging) return;
+    dragging = false;
+    itemCard.classList.remove('dragging');
+    zones.forEach(z=>z.classList.remove('highlight'));
+
+    const cardRect = itemCard.getBoundingClientRect();
+    const overlaps = overlappingZones(cardRect);
+    const dropX = cardRect.left + cardRect.width / 2;
+    const dropY = cardRect.top + cardRect.height / 2;
+
+    const item = queue[idx];
+    const correct = overlaps.find(o => o.zone.dataset.category === item.category);
+
+    if(correct){
+      placeVehicle(item, dropX, dropY);
+      placedCount++;
+      progressText.textContent = placedCount + ' / ' + ITEMS.length;
+      const praises = ['כל הכבוד! 🎉','מעולה! ✨','נכון מאוד! 👏','יופי! 🌟'];
+      showFeedback(praises[Math.floor(Math.random()*praises.length)], true);
+      playTone(true);
+      idx++;
+      setTimeout(loadCurrentItem, 550);
+    } else if(overlaps.length){
+      const target = overlaps[0].zone;
+      showFeedback('נסה שוב, זה לא שייך ' + CATEGORY_NAME[target.dataset.category], false);
+      playTone(false);
+      returnToStage();
+    } else {
+      returnToStage();
+    }
+  }
+
+  function returnToStage(){
+    stage.style.left = '50%';
+    stage.style.top = '14px';
+    stage.style.transform = 'translateX(-50%)';
+    itemCard.classList.add('shake');
+    setTimeout(()=>itemCard.classList.remove('shake'), 450);
+  }
+
+  // Pointer events (mouse + touch unified)
+  itemCard.addEventListener('pointerdown', (e)=>{
+    e.preventDefault();
+    unlockAudio();
+    itemCard.setPointerCapture(e.pointerId);
+    onDragStart(e.clientX, e.clientY);
+  });
+  itemCard.addEventListener('contextmenu', (e)=>e.preventDefault());
+  itemCard.addEventListener('dragstart', (e)=>e.preventDefault());
+  itemCard.addEventListener('pointermove', (e)=>{
+    if(dragging) onDragMove(e.clientX, e.clientY);
+  });
+  itemCard.addEventListener('pointerup', (e)=>{
+    onDragEnd(e.clientX, e.clientY);
+  });
+  itemCard.addEventListener('pointercancel', (e)=>{
+    onDragEnd(e.clientX, e.clientY);
+  });
+
+  function showEnd(){
+    endScreen.style.display = 'flex';
+  }
+
+  restartBtn.addEventListener('click', ()=>{
+    document.querySelectorAll('.placed').forEach(el=>el.remove());
+    movers.length = 0;
+    queue = shuffle(ITEMS);
+    idx = 0;
+    placedCount = 0;
+    progressText.textContent = '0 / ' + ITEMS.length;
+    endScreen.style.display = 'none';
+    loadCurrentItem();
+  });
+
+  loadCurrentItem();
+
+  // --- iPad / Safari hardening ---
+  // Safari's 100vh includes the collapsing toolbar, causing layout jumps.
+  // Track real viewport height in a CSS var instead.
+  function setRealVH(){
+    document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
+  }
+  setRealVH();
+  window.addEventListener('resize', setRealVH);
+  window.addEventListener('orientationchange', setRealVH);
+
+  // Block page scroll/rubber-banding and pinch-zoom everywhere except the
+  // controlled drag interaction, which is handled via pointer events above.
+  document.addEventListener('touchmove', function(e){ e.preventDefault(); }, {passive:false});
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); });
+})();
+</script>
+</body>
+</html>

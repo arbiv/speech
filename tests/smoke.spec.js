@@ -7,7 +7,7 @@ test.describe('Landing page', () => {
     await expect(page.locator('h1')).toContainText('משחקי דיבור');
     await expect(page.locator('.game-card').first()).toBeVisible();
     await expect(page.locator('.game-card').first()).toHaveAttribute('href', 'games/verbs-game.html');
-    await expect(page.locator('.game-card')).toHaveCount(3);
+    await expect(page.locator('.game-card')).toHaveCount(4);
     await page.screenshot({ path: 'screenshots/index.png', fullPage: true });
   });
 });

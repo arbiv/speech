@@ -16,6 +16,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -28,9 +30,23 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
 
+      - name: Determine changed games
+        id: detect
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const path = require('path');
+            const detectChangedGames = require(path.join(process.env.GITHUB_WORKSPACE, '.github/scripts/detect-changed-games.js'));
+            await detectChangedGames({ context, core });
+
       - name: Run smoke tests
         id: tests
-        run: npm test
+        run: |
+          if [ "${{ steps.detect.outputs.any }}" = "true" ]; then
+            npx playwright test --grep "${{ steps.detect.outputs.grep_pattern }}"
+          else
+            echo "No game files changed — skipping smoke tests."
+          fi
 
       - name: Upload Playwright report
         if: always()
@@ -41,7 +57,7 @@ jobs:
           retention-days: 30
 
       - name: Generate animation GIFs
-        if: always() && github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request' && steps.detect.outputs.verbs == 'true'
         run: |
           sudo apt-get install -y imagemagick -qq 2>/dev/null || true
           mkdir -p screenshots
@@ -54,7 +70,7 @@ jobs:
           done
 
       - name: Publish screenshots to branch
-        if: always() && github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request' && steps.detect.outputs.any == 'true'
         run: |
           PR_NUM="${{ github.event.pull_request.number }}"
           SHORT_SHA="${{ github.sha }}"
@@ -110,40 +126,69 @@ jobs:
             const reportUrl = `https://github.com/${owner}/${repo}/actions/runs/${runId}`;
             const base = `https://raw.githubusercontent.com/${owner}/${repo}/screenshots/pr-${prNum}`;
 
-            const screens = [
-              ['Landing page', 'index.png'],
-              ['Verbs game', 'verbs-game.png'],
-              ['Verb selected (אכילה)', 'verb-eating.png'],
-            ];
+            const any = '${{ steps.detect.outputs.any }}' === 'true';
+            const flags = {
+              landing: '${{ steps.detect.outputs.landing }}' === 'true',
+              verbs: '${{ steps.detect.outputs.verbs }}' === 'true',
+              plurals: '${{ steps.detect.outputs.plurals }}' === 'true',
+              forest: '${{ steps.detect.outputs.forest }}' === 'true',
+              transport: '${{ steps.detect.outputs.transport }}' === 'true',
+            };
 
-            const tableRows = screens
-              .map(([label, file]) => `| ${label} | ![${label}](${base}/${file}) |`)
-              .join('\n');
+            const GAMES = {
+              landing: { label: 'Landing page', shot: 'index.png' },
+              verbs: {
+                label: 'Verbs game', shot: 'verbs-game.png',
+                extra: [['Verb selected (אכילה)', 'verb-eating.png']],
+              },
+              plurals: { label: 'Plurals emoji game', shot: 'plurals-emoji-game.png' },
+              forest: { label: 'Forest route game', shot: 'forest-route-game.png' },
+              transport: { label: 'Transport sorting game', shot: 'transport-sorting-game.png' },
+            };
 
-            const verbs = ['jump','eat','sit','learn','cut','throw','think','run'];
-            const verbLabels = {jump:'קפיצה',eat:'אכילה',sit:'ישיבה',learn:'למידה',cut:'גזירה',throw:'זריקה',think:'חשיבה',run:'ריקוד'};
-            const gifRows = verbs
-              .map(v => `| ${verbLabels[v]} | ![${v}](${base}/anim-${v}.gif) |`)
-              .join('\n');
+            let screenshotSection;
+            if (!any) {
+              screenshotSection = '_No game files changed in this PR — screenshots skipped._';
+            } else {
+              const rows = [];
+              for (const [key, info] of Object.entries(GAMES)) {
+                if (!flags[key]) continue;
+                rows.push(`| ${info.label} | ![${info.label}](${base}/${info.shot}) |`);
+                for (const [label, file] of info.extra || []) {
+                  rows.push(`| ${label} | ![${label}](${base}/${file}) |`);
+                }
+              }
+              screenshotSection = ['| Screen | Preview |', '|--------|---------|', ...rows].join('\n');
+            }
+
+            let gifSection = '';
+            if (flags.verbs) {
+              const verbs = ['jump','eat','sit','learn','cut','throw','think','run'];
+              const verbLabels = {jump:'קפיצה',eat:'אכילה',sit:'ישיבה',learn:'למידה',cut:'גזירה',throw:'זריקה',think:'חשיבה',run:'ריקוד'};
+              const gifRows = verbs
+                .map(v => `| ${verbLabels[v]} | ![${v}](${base}/anim-${v}.gif) |`)
+                .join('\n');
+              gifSection = [
+                '',
+                '### Animation GIFs',
+                '',
+                '| Verb | Animation |',
+                '|------|-----------|',
+                gifRows,
+              ].join('\n');
+            }
 
             const body = [
               `## CI ${passed ? '✅ Passing' : '❌ Failing'} — \`${sha}\``,
               '',
               passed
-                ? 'All smoke tests passed.'
+                ? (any ? 'All smoke tests passed for the changed game(s).' : 'No game files changed — smoke tests skipped.')
                 : `Some tests failed — [view full report](${reportUrl}).`,
               '',
               '### UI Screenshots',
               '',
-              '| Screen | Preview |',
-              '|--------|---------|',
-              tableRows,
-              '',
-              '### Animation GIFs',
-              '',
-              '| Verb | Animation |',
-              '|------|-----------|',
-              gifRows,
+              screenshotSection,
+              gifSection,
             ].join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({

@@ -102,3 +102,36 @@ test.describe('Transport sorting game', () => {
     await page.screenshot({ path: 'screenshots/transport-sorting-game.png', fullPage: true });
   });
 });
+
+test.describe('Pizzeria game', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/games/pizzeria-game.html');
+    await page.locator('#nameinp').fill('פיצה בדיקה');
+    await page.locator('[data-act="start"]').click();
+  });
+
+  test('a baked pizza can be served to the first customer for money', async ({ page }) => {
+    await expect(page).toHaveTitle('משחק הפיצרייה');
+    await expect(page.locator('#money')).toHaveText('500 ₪');
+    const customer = page.locator('.cust[data-act^="serve"]').first();
+    await expect(customer).toBeVisible();
+    const order = await customer.locator('.ord').innerText();
+    for (const step of ['dough', 'sauce', 'cheese']) {
+      await page.locator(`[data-act="ing:${step}"]`).click();
+    }
+    if (order.includes('זיתים')) await page.locator('[data-act="ing:olive"]').click();
+    await page.locator('[data-act="ing:bake"]').click();
+    await page.locator('.cust.can').click({ timeout: 15_000 });
+    await expect(page.locator('#money')).not.toHaveText('500 ₪');
+    await page.screenshot({ path: 'screenshots/pizzeria-game.png', fullPage: true });
+  });
+
+  test('a saved game can be continued after reload', async ({ page }) => {
+    await page.locator('[data-act="order:base"]').click();
+    await expect(page.locator('#money')).toHaveText('440 ₪');
+    await page.reload();
+    await page.locator('[data-act="load"]').click();
+    await expect(page.locator('#pname')).toHaveText('פיצה בדיקה');
+    await expect(page.locator('#money')).toHaveText('440 ₪');
+  });
+});

@@ -133,6 +133,7 @@ jobs:
               plurals: '${{ steps.detect.outputs.plurals }}' === 'true',
               forest: '${{ steps.detect.outputs.forest }}' === 'true',
               transport: '${{ steps.detect.outputs.transport }}' === 'true',
+              pizzeria: '${{ steps.detect.outputs.pizzeria }}' === 'true',
             };
 
             const GAMES = {
@@ -144,6 +145,7 @@ jobs:
               plurals: { label: 'Plurals emoji game', shot: 'plurals-emoji-game.png' },
               forest: { label: 'Forest route game', shot: 'forest-route-game.png' },
               transport: { label: 'Transport sorting game', shot: 'transport-sorting-game.png' },
+              pizzeria: { label: 'Pizzeria game', shot: 'pizzeria-game.png' },
             };
 
             let screenshotSection;

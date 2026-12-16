@@ -11,6 +11,7 @@ const GAME_FILES = {
   plurals: ['games/plurals-emoji-game.html'],
   forest: ['games/forest-route-game.html'],
   transport: ['games/transport-sorting-game.html'],
+  pizzeria: ['games/pizzeria-game.html'],
 };
 
 const GAME_TITLES = {
@@ -19,6 +20,7 @@ const GAME_TITLES = {
   plurals: 'Plurals emoji game',
   forest: 'Forest route game',
   transport: 'Transport sorting game',
+  pizzeria: 'Pizzeria game',
 };
 
 function sh(cmd) {

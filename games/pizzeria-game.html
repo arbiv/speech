@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>משחק הפיצרייה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Karantina:wght@400;700&family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* מפת שולחן משובצת למעלה, מטבח כהה באמצע, פנקס הזמנות בצד */
+  --tomato:#d6372b; --basil:#1c4f35; --mozz:#fff8ea; --crust:#dba155; --coal:#2a2523; --gold:#f6bd3f;
+  --ink:#2a2523; --muted:#7b6e64; --good:#2e8b57; --bad:#c62a1f;
+  --display:"Karantina","Arial Narrow",sans-serif; --body:"Varela Round","Arial Hebrew",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--basil);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.35}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:disabled{cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;line-height:1;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+
+#app{max-width:1180px;margin:0 auto;padding:12px 16px 90px;display:flex;flex-direction:column;gap:12px;min-height:100%}
+
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;color:var(--mozz)}
+.hud h1{font-size:44px;letter-spacing:.5px;margin-inline-end:auto}
+.stat{display:flex;flex-direction:column;gap:1px}
+.stat small{font-size:11px;opacity:.75}
+.stat b{font-family:var(--display);font-size:32px;line-height:.9;font-weight:700}
+#money.up{animation:pop .4s}
+@keyframes pop{40%{transform:scale(1.25);color:var(--gold)}}
+.stars{position:relative;display:inline-block;font-size:20px;letter-spacing:2px;color:rgba(255,255,255,.25);direction:ltr}
+.stars i{position:absolute;inset:0 auto 0 0;overflow:hidden;white-space:nowrap;color:var(--gold);font-style:normal}
+.clock{min-width:150px}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold);width:0}
+.pause{background:rgba(255,255,255,.14);color:var(--mozz);border-radius:10px;padding:8px 14px}
+
+.goal{background:var(--coal);color:var(--mozz);border-radius:12px;padding:9px 14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.goal b{font-family:var(--display);font-size:24px;color:var(--gold)}
+.goal .bar{flex:1 1 140px}
+
+.play{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:12px;align-items:start}
+.stage{display:flex;flex-direction:column;gap:12px;min-width:0}
+
+.floor{border-radius:16px;padding:12px;min-height:186px;
+  background:
+   repeating-linear-gradient(0deg,rgba(214,55,43,.32) 0 24px,transparent 24px 48px),
+   repeating-linear-gradient(90deg,rgba(214,55,43,.32) 0 24px,transparent 24px 48px),var(--mozz)}
+.floor h2,.kitchen h2{font-size:26px}
+.floor h2{background:var(--mozz);display:inline-block;padding:2px 10px;border-radius:8px}
+.weather{float:inline-end;background:var(--coal);color:var(--mozz);border-radius:8px;padding:3px 10px;font-size:13px}
+.queue{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.cust,.seat{width:118px;min-height:132px;border-radius:14px;flex:none}
+.seat{border:2px dashed rgba(42,37,35,.3);background:rgba(255,248,234,.6);display:grid;place-items:center;color:var(--muted);font-size:12px}
+.cust{background:var(--mozz);border:2px solid var(--coal);padding:8px 8px 9px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;box-shadow:0 3px 0 var(--coal)}
+.cust.new{animation:walk .35s}
+@keyframes walk{from{transform:translateY(14px);opacity:.3}}
+.cust.can{border-color:var(--good);box-shadow:0 3px 0 var(--good),0 0 0 4px rgba(46,139,87,.3)}
+.cust.vip{background:#fff0c2}
+.cust .face{font-size:34px;line-height:1}
+.cust .ord{display:flex;align-items:center;gap:6px;font-size:13px}
+.cust .pat{width:100%;height:7px;border-radius:4px;background:#e6dccb;overflow:hidden}
+.cust .pat i{display:block;height:100%;background:var(--good)}
+.cust .pat i.mid{background:var(--gold)} .cust .pat i.low{background:var(--bad)}
+.cust.done{justify-content:center;font-family:var(--display);font-size:30px}
+.cust.done.ok{color:var(--good)} .cust.done.no{color:var(--bad)}
+
+.kitchen{background:var(--coal);color:var(--mozz);border-radius:16px;padding:12px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
+.zone{background:rgba(255,255,255,.07);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.zone h2{color:var(--gold)}
+.zone p{margin:0;font-size:12px;opacity:.75}
+.board{display:flex;gap:12px;align-items:center}
+.plate{width:92px;height:92px;border-radius:50%;border:2px dashed rgba(255,255,255,.3);display:grid;place-items:center;flex:none}
+.ings{display:flex;flex-wrap:wrap;gap:6px}
+.btn{background:var(--mozz);color:var(--ink);border-radius:10px;padding:7px 10px;font-size:14px;box-shadow:0 3px 0 rgba(0,0,0,.35);display:inline-flex;align-items:center;gap:5px}
+.btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.btn:disabled{opacity:.38;box-shadow:none}
+.btn.next{background:var(--gold)}
+.btn.go{background:var(--tomato);color:#fff}
+.btn.ghost{background:transparent;color:inherit;box-shadow:none;border:1px solid currentColor;opacity:.8}
+.btn small{opacity:.7}
+.slots{display:flex;flex-wrap:wrap;gap:8px}
+.slot{width:78px;height:86px;border-radius:40px 40px 10px 10px;background:#161312;border:3px solid #5b4b3f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;position:relative}
+.slot.hot{background:radial-gradient(circle at 50% 110%,#ff7a2f 0,#7a2412 45%,#161312 75%)}
+.slot.broken{border-color:var(--bad)}
+.slot .bar{width:54px;height:5px}
+.shelf{display:flex;flex-wrap:wrap;gap:8px;min-height:64px}
+.rdy{position:relative}
+.rdy button{position:absolute;inset-block-start:-6px;inset-inline-end:-6px;width:20px;height:20px;border-radius:50%;background:var(--mozz);color:var(--ink);font-size:12px;line-height:20px}
+
+.pz{--s:60px;width:var(--s);height:var(--s);border-radius:50%;position:relative;flex:none;background:radial-gradient(circle,#f3d7a0 0 60%,var(--crust) 61% 100%)}
+.pz .sa,.pz .ch{position:absolute;border-radius:50%}
+.pz .sa{inset:11%;background:#c9301e}
+.pz .ch{inset:15%;background:radial-gradient(circle at 28% 32%,#fff1b5 0 16%,transparent 17%),radial-gradient(circle at 68% 62%,#fff1b5 0 20%,transparent 21%),#ffd56b}
+.pz .tp{position:absolute;font-size:calc(var(--s)*.2);line-height:1;transform:translate(-50%,-50%)}
+.pz.baked{background:radial-gradient(circle,#eec47c 0 60%,#b9742f 61% 100%)}
+.pz.baked .ch{filter:saturate(1.15) brightness(.96)}
+
+.pad{background:var(--mozz);border-radius:6px 6px 16px 16px;padding:14px 12px 12px;display:flex;flex-direction:column;gap:12px;border-top:10px solid var(--tomato)}
+.pad h2{font-size:26px;border-bottom:1px dashed var(--muted);padding-bottom:4px}
+.pad section{display:flex;flex-direction:column;gap:6px}
+.pad .btn{background:var(--coal);color:var(--mozz);justify-content:space-between;width:100%}
+.pad .btn.go{background:var(--tomato)}
+.stock{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.stock div{background:#f1e6d2;border-radius:8px;padding:4px 6px;font-size:12px;display:flex;flex-direction:column}
+.stock b{font-size:18px;line-height:1.1}
+.stock .low{background:#f7c9c2;color:var(--bad)}
+.note{font-size:12px;color:var(--muted);margin:0}
+.price{display:flex;align-items:center;gap:8px}
+.price b{font-family:var(--display);font-size:34px;line-height:.9;flex:1;text-align:center}
+.price .btn{width:40px;justify-content:center;font-size:20px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips span{background:var(--basil);color:var(--mozz);border-radius:20px;padding:2px 9px;font-size:12px}
+
+#offer{position:fixed;inset-block-end:14px;inset-inline-end:16px;inset-inline-start:16px;max-width:400px;margin-inline-start:auto;z-index:5}
+.card{background:var(--gold);color:var(--ink);border:3px solid var(--coal);border-radius:16px;padding:12px 14px;box-shadow:0 6px 0 var(--coal);display:flex;flex-direction:column;gap:7px;animation:walk .3s}
+.card h3{font-size:30px}
+.card p{margin:0;font-size:14px}
+.card .row{display:flex;gap:8px;flex-wrap:wrap}
+.card .bar{background:rgba(42,37,35,.2)} .card .bar>i{background:var(--tomato)}
+.card .btn{background:var(--coal);color:var(--mozz)}
+.card .btn.ghost{background:transparent;color:var(--ink)}
+.sale{background:var(--tomato);color:#fff;border-radius:6px;padding:1px 7px;font-size:12px}
+
+#toasts{position:fixed;inset-block-start:74px;inset-inline:16px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:8}
+.toast{background:var(--coal);color:var(--mozz);border:2px solid var(--gold);border-radius:12px;padding:7px 14px;font-size:14px;animation:walk .25s;max-width:100%}
+.toast.big{font-family:var(--display);font-size:30px;background:var(--tomato);border-color:var(--mozz)}
+
+#modal{position:fixed;inset:0;background:rgba(20,40,28,.82);display:none;place-items:center;padding:16px;z-index:10;overflow:auto}
+#modal.on{display:grid}
+.sheet{background:var(--mozz);border-radius:8px 8px 20px 20px;border-top:14px solid var(--tomato);padding:20px;max-width:460px;width:100%;display:flex;flex-direction:column;gap:12px}
+.sheet h2{font-size:48px}
+.sheet p,.sheet ul{margin:0}
+.sheet ul{padding-inline-start:18px;display:flex;flex-direction:column;gap:4px}
+.sheet input{font:inherit;padding:9px 12px;border-radius:10px;border:2px solid var(--coal);background:#fff;color:var(--ink);width:100%}
+.sheet .btn{background:var(--tomato);color:#fff;justify-content:center;font-size:17px;padding:11px}
+.bill{width:100%;border-collapse:collapse}
+.bill td{padding:4px 0;border-bottom:1px dashed #cdbfa9}
+.bill td:last-child{text-align:end;font-variant-numeric:tabular-nums;direction:ltr}
+.bill tr.sum td{font-family:var(--display);font-size:30px;border:0}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+
+@media (max-width:860px){
+  .play{grid-template-columns:minmax(0,1fr)}
+  .kitchen{grid-template-columns:minmax(0,1fr)}
+  .hud h1{font-size:34px;flex-basis:100%}
+  .cust,.seat{width:104px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <h1 id="pname">הפיצרייה</h1>
+    <div class="stat"><small>קופה</small><b class="num" id="money">0 ₪</b></div>
+    <div class="stat"><small>דירוג</small><span><span class="stars">★★★★★<i id="starfill">★★★★★</i></span> <span class="num" id="starnum"></span></span></div>
+    <div class="stat clock"><small id="daylbl">יום 1</small><b class="num" id="clock">11:00</b><div class="bar"><i id="daybar"></i></div></div>
+    <button class="pause" data-act="pause" id="pausebtn">הפסקה</button>
+  </header>
+  <div class="goal"><b id="lvl"></b><span id="goaltxt"></span><div class="bar"><i id="goalbar"></i></div></div>
+  <div class="play">
+    <div class="stage">
+      <section class="floor"><span class="weather" id="weather"></span><h2>לקוחות</h2><div class="queue" id="queue"></div></section>
+      <section class="kitchen" id="kitchen"></section>
+    </div>
+    <aside class="pad" id="office"></aside>
+  </div>
+</div>
+<div id="offer"></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="modal"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const TOP={olive:{n:'זיתים',e:'🫒'},mush:{n:'פטריות',e:'🍄'},corn:{n:'תירס',e:'🌽'},onion:{n:'בצל',e:'🧅'},pine:{n:'אננס',e:'🍍'}};
+const TOP_ORDER=['olive','mush','corn','onion','pine'];
+const BASE={dough:'בצק',sauce:'רוטב',cheese:'גבינה'};
+const FACES=['👩‍🦰','👨‍🦱','👵','👴','🧒','👧','🧔','👩‍🦳','👨‍🎤','👩‍🔧','🧑‍🎓','👷'];
+const DAY=150, BASE_PACK=60, TOP_PACK=25, AD_COST=50, FIX_COST=70, BRANCH=3000, TOP_EXTRA=6;
+const LEVELS=['דוכן קטן','פיצרייה שכונתית','מסעדה','בדרך לרשת','רשת פיצריות'];
+
+const OFFERS=[
+ {key:'oven',title:'תנור נוסף',text:'תנור משומש במצב טוב. אופים שתי פיצות במקביל.',price:260,cond:s=>s.ovens.length<3,apply:s=>s.ovens.push(null)},
+ {key:'fast',title:'תנור אבן מהיר',text:'כל פיצה נאפית כמעט פי שניים מהר יותר.',price:220,cond:s=>!s.owned.fast,apply:s=>{s.owned.fast=1;s.bake=3.5}},
+ {key:'cook',title:'טבח מחפש עבודה',text:'מכין פיצות בעצמו לפי ההזמנות. משכורת 60 ₪ כל יום.',price:120,cond:s=>!s.owned.cook,apply:s=>s.owned.cook=1},
+ {key:'waiter',title:'מלצרית זריזה',text:'מגישה לבד כל פיצה מוכנה. משכורת 40 ₪ כל יום.',price:80,cond:s=>!s.owned.waiter,apply:s=>s.owned.waiter=1},
+ {key:'tables',title:'עוד שני שולחנות',text:'יותר לקוחות יכולים לחכות במקום ללכת.',price:150,cond:s=>s.slots<7,apply:s=>s.slots+=2},
+ {key:'fridge',title:'מקרר גדול',text:'מצרכים לא מתקלקלים יותר בסוף היום.',price:200,cond:s=>!s.owned.fridge,apply:s=>s.owned.fridge=1},
+ {key:'topping',title:'תוספת חדשה לתפריט',text:'',price:110,cond:s=>s.unlocked.length<TOP_ORDER.length,apply:s=>{const k=TOP_ORDER[s.unlocked.length];s.unlocked.push(k);s.stock[k]=6}},
+ {key:'sign',title:'שלט ניאון',text:'רואים אתכם מכל הרחוב. יותר לקוחות, לתמיד.',price:280,cond:s=>!s.owned.sign,apply:s=>s.owned.sign=1},
+ {key:'scooter',title:'שליח על קטנוע',text:'משלוחים הביתה. גשם כבר לא מפריע. משכורת 30 ₪ כל יום.',price:240,cond:s=>!s.owned.scooter,apply:s=>s.owned.scooter=1},
+ {key:'expand',title:'החנות ליד מתפנה',text:'מרחיבים את הפיצרייה: עוד 3 מקומות והרבה יותר לקוחות. השכירות עולה ב-40 ₪ ליום.',price:700,cond:s=>!s.owned.expand&&s.level>=2,apply:s=>{s.owned.expand=1;s.slots+=3}},
+ {key:'statue',title:'פסל פיצה ענק מזהב',text:'המוכר נשבע שכולם ידברו על זה.',price:350,cond:s=>!s.owned.statue,apply:s=>{s.owned.statue=1;s.stars=clamp(s.stars+.1,.5,5)}},
+ {key:'bulk',title:'מבצע ענק על מצרכים',text:'30 מנות בצק, רוטב וגבינה, מגיעות מיד. בלי מקרר חלק יתקלקל בלילה.',price:110,cond:()=>true,apply:s=>{s.stock.dough+=30;s.stock.sauce+=30;s.stock.cheese+=30;s.stats.supply+=110;s.stats.other-=110}},
+ {key:'music',title:'נגן רחוב',text:'מנגן ליד הדלת. יותר לקוחות בדקה הקרובה.',price:40,cond:s=>s.ad<=0,apply:s=>s.ad=45},
+ {key:'bday',title:'הזמנה ליום הולדת',text:'4 פיצות מרגריטה. מי שמספיק מקבל בונוס של 120 ₪.',price:0,cond:s=>!s.customers.some(c=>c.kind==='bday'),apply:s=>addCustomer('bday')},
+];
+
+let S=null, dirty=true, lastHint=0, saved=null, saveT=0;
+
+/* ---------- שמירה ---------- */
+const SAVE='pizzeria_save';
+function store(v){
+  try{document.cookie=SAVE+'='+encodeURIComponent(v)+';max-age=31536000;path=/;SameSite=Lax'}catch(e){}
+  try{localStorage.setItem(SAVE,v)}catch(e){}
+}
+function loadSave(){
+  const found=[];
+  try{const m=document.cookie.match(new RegExp('(?:^|; )'+SAVE+'=([^;]*)'));if(m)found.push(decodeURIComponent(m[1]))}catch(e){}
+  try{found.push(localStorage.getItem(SAVE))}catch(e){}
+  let best=null;
+  for(const v of found){
+    if(!v)continue;
+    try{const o=JSON.parse(v);if(o&&o.stock&&o.ovens&&(!best||(o.ts||0)>(best.ts||0)))best=o}catch(e){}
+  }
+  return best;
+}
+function save(){
+  if(!S||!S.modal&&S.paused)return;
+  const type=S.modal&&S.modal.type;
+  if(type==='start')return;
+  if(type==='over'){store('');return}
+  store(JSON.stringify({...S,customers:[],offer:null,ts:Date.now()}));
+}
+
+function fresh(name){
+  return {name,money:500,stars:3,day:1,t:0,price:30,level:1,uid:1,
+    stock:{dough:8,sauce:8,cheese:8,olive:4},unlocked:['olive'],
+    customers:[],slots:3,bench:null,ovens:[null],bake:6,broken:0,ready:[],
+    deliveries:[],ad:0,rain:0,rush:0,owned:{},cookT:0,waiterT:0,
+    offer:null,lastOffer:'',nextOffer:22,nextEvent:45,
+    stats:{rev:0,supply:0,other:0,served:0,angry:0},debt:false,won:false,
+    paused:true,modal:{type:'start'}};
+}
+
+/* ---------- כלכלה ---------- */
+const refPrice=()=>24+S.stars*2+S.unlocked.length;
+const priceF=()=>clamp(2-S.price/refPrice(),.08,1.5);
+const rent=()=>60+(S.owned.expand?40:0);
+const wages=()=>(S.owned.cook?60:0)+(S.owned.waiter?40:0)+(S.owned.scooter?30:0);
+function rate(){
+  const x=S.t/DAY;
+  let r=.085*(1+.15*(S.level-1))*(.4+S.stars*.22)*priceF()*(1+.35*Math.cos((x-.25)*4*Math.PI));
+  if(S.owned.sign)r*=1.2; if(S.owned.expand)r*=1.25; if(S.owned.scooter)r*=1.15;
+  if(S.ad>0)r*=1.8; if(S.rush>0)r*=2.2; if(S.rain>0&&!S.owned.scooter)r*=.5;
+  return r;
+}
+function earn(n){S.money+=n;S.stats.rev+=n;flashMoney()}
+function spend(n,kind){S.money-=n;S.stats[kind]+=n}
+function star(d){S.stars=clamp(S.stars+d,.5,5)}
+
+/* ---------- לקוחות ---------- */
+function addCustomer(kind){
+  const c={id:S.uid++,face:pick(FACES),top:null,qty:1,max:28,kind:kind||'',fresh:1,out:0,msg:''};
+  if(kind==='bday'){c.face='🥳';c.qty=4;c.max=80}
+  else if(kind==='critic'){c.face='🕵️';c.max=24;if(Math.random()<.6)c.top=pick(S.unlocked)}
+  else if(Math.random()<.42)c.top=pick(S.unlocked);
+  c.pat=c.max;S.customers.push(c);dirty=true;
+}
+const waiting=()=>S.customers.filter(c=>!c.out);
+function serve(c,auto){
+  const i=S.ready.findIndex(p=>p.top===c.top);
+  if(i<0){
+    if(!auto&&performance.now()-lastHint>1500){lastHint=performance.now();toast('אין פיצה מוכנה שמתאימה להזמנה הזאת')}
+    return false;
+  }
+  S.ready.splice(i,1);
+  let pay=S.price+(c.top?TOP_EXTRA:0);
+  c.paid=(c.paid||0)+pay;c.qty--;
+  if(c.qty<=0){
+    const r=c.pat/c.max, tip=Math.round(r*6);
+    let extra=tip;
+    if(c.kind==='bday')extra+=120;
+    c.paid+=extra;pay+=extra;
+    star(c.kind==='critic'?.5:r>.5?.06:.03);
+    if(c.kind==='critic')toast('המבקר התלהב! הדירוג קפץ');
+    S.stats.served++;c.out=1;c.msg='+'+c.paid+' ₪';c.ok=1;
+  }
+  earn(pay);dirty=true;return true;
+}
+function leave(c){
+  c.out=1;c.msg='הלך כועס';c.ok=0;S.stats.angry++;
+  star(c.kind==='critic'?-.5:-.25);
+  if(c.kind==='critic')toast('המבקר הלך בלי פיצה. הדירוג ירד');
+  dirty=true;
+}
+
+/* ---------- מטבח ---------- */
+function benchAct(k){
+  const b=S.bench, st=S.stock;
+  if(k==='dough'){if(b||st.dough<1)return;st.dough--;S.bench={sauce:0,cheese:0,top:null}}
+  else if(k==='sauce'){if(!b||b.sauce||st.sauce<1)return;st.sauce--;b.sauce=1}
+  else if(k==='cheese'){if(!b||!b.sauce||b.cheese||st.cheese<1)return;st.cheese--;b.cheese=1}
+  else if(k==='trash'){S.bench=null}
+  else if(k==='bake'){
+    if(!b||!b.cheese||S.broken>0)return;
+    const i=S.ovens.indexOf(null);if(i<0)return;
+    S.ovens[i]={top:b.top,t:0};S.bench=null;
+  }else{if(!b||!b.cheese||b.top||!(st[k]>0))return;st[k]--;b.top=k}
+  dirty=true;
+}
+function unmet(){
+  const need=[];
+  for(const c of waiting())for(let i=0;i<c.qty;i++)need.push(c.top);
+  const have=[...S.ovens.filter(Boolean),...S.ready].map(p=>p.top);
+  if(S.bench&&S.bench.cheese)have.push(S.bench.top);
+  for(const h of have){const i=need.indexOf(h);if(i>=0)need.splice(i,1)}
+  return need;
+}
+function cookWork(){
+  if(S.broken>0)return;
+  const slot=S.ovens.indexOf(null);if(slot<0)return;
+  const st=S.stock;if(st.dough<1||st.sauce<1||st.cheese<1)return;
+  const want=unmet().find(t=>t===null||st[t]>0);
+  if(want===undefined)return;
+  st.dough--;st.sauce--;st.cheese--;if(want)st[want]--;
+  S.ovens[slot]={top:want,t:0};S.cookT=0;dirty=true;
+}
+
+/* ---------- פעולות עסקיות ---------- */
+function order(k){
+  if(k==='base'){if(S.money<BASE_PACK)return;spend(BASE_PACK,'supply');S.deliveries.push({t:12,items:{dough:10,sauce:10,cheese:10},label:'מצרכי בסיס'})}
+  else{if(S.money<TOP_PACK)return;spend(TOP_PACK,'supply');S.deliveries.push({t:12,items:{[k]:8},label:TOP[k].n})}
+  dirty=true;
+}
+function advertise(){if(S.money<AD_COST||S.ad>0)return;spend(AD_COST,'other');S.ad=45;toast('העלונים מחולקים. לקוחות בדרך');dirty=true}
+function setPrice(d){S.price=clamp(S.price+d,10,80);dirty=true}
+function newOffer(){
+  const pool=OFFERS.filter(o=>o.key!==S.lastOffer&&o.cond(S));
+  if(!pool.length)return;
+  const o=pick(pool), sale=o.price>0&&Math.random()<.25;
+  S.offer={key:o.key,price:sale?Math.round(o.price*.7/10)*10:o.price,sale,t:16,max:16};
+  S.lastOffer=o.key;dirty=true;
+}
+function takeOffer(){
+  const of=S.offer;if(!of)return;
+  const o=OFFERS.find(x=>x.key===of.key);
+  if(S.money<of.price)return;
+  if(of.price)spend(of.price,'other');
+  o.apply(S);S.offer=null;S.nextOffer=rnd(28,42);
+  toast(o.key==='bday'?'קיבלתם את ההזמנה. בהצלחה!':'קניתם: '+o.title);dirty=true;
+}
+function skipOffer(){S.offer=null;S.nextOffer=rnd(24,38);dirty=true}
+function randomEvent(){
+  const r=Math.random();
+  if(r<.28){S.rain=40;toast(S.owned.scooter?'התחיל גשם, אבל השליח ממשיך לעבוד':'התחיל גשם. פחות לקוחות ברחוב')}
+  else if(r<.56){S.rush=25;toast('נגמר משחק כדורגל! גל של לקוחות רעבים')}
+  else if(r<.76&&S.day>1){S.broken=22;toast('התנור התקלקל! אפשר לתקן מיד או לחכות')}
+  else{addCustomer('critic');toast('מבקר מסעדות הגיע. כדאי לשרת אותו מהר')}
+  dirty=true;
+}
+function buyBranch(){
+  if(S.level<4||S.won||S.money<BRANCH)return;
+  spend(BRANCH,'other');S.won=true;S.level=5;S.paused=true;S.modal={type:'win'};dirty=true;
+}
+
+/* ---------- יעדים ---------- */
+function goal(){
+  if(S.level===1)return{txt:'להגיע ל-1,500 ₪ בקופה',p:S.money/1500};
+  if(S.level===2)return{txt:'דירוג 4 כוכבים ושני תנורים',p:(Math.min(S.stars/4,1)+Math.min(S.ovens.length/2,1))/2-(S.stars>=4&&S.ovens.length>=2?0:.01)};
+  if(S.level===3)return{txt:'למכור ב-800 ₪ ביום אחד (היום: '+S.stats.rev+' ₪)',p:S.stats.rev/800};
+  if(S.level===4)return{txt:'לפתוח סניף שני ב-3,000 ₪',p:S.money/BRANCH-.001};
+  return{txt:'יש לכם רשת! ממשיכים לשבור שיאים',p:1};
+}
+function checkGoal(){
+  if(S.level>=4)return;
+  if(goal().p>=1){S.level++;toast('עליתם שלב: '+LEVELS[S.level-1]+'!',1);dirty=true}
+}
+
+/* ---------- יום ---------- */
+function endDay(){
+  for(const d of S.deliveries)for(const k in d.items)S.stock[k]=(S.stock[k]||0)+d.items[k];
+  S.deliveries=[];
+  let spoiled=0;
+  if(!S.owned.fridge)for(const k in S.stock){const n=Math.floor(S.stock[k]*.3);S.stock[k]-=n;spoiled+=n}
+  const r=rent(),w=wages(),st=S.stats;
+  S.money-=r+w;
+  const profit=st.rev-st.supply-st.other-r-w;
+  let type='day';
+  if(S.money<0){if(S.debt)type='over';else S.debt=true}else S.debt=false;
+  S.modal={type,rev:st.rev,supply:st.supply,other:st.other,rent:r,wages:w,profit,served:st.served,angry:st.angry,spoiled};
+  S.paused=true;S.customers=[];S.ready=[];S.bench=null;S.ovens=S.ovens.map(()=>null);
+  S.offer=null;S.ad=S.rain=S.rush=S.broken=0;dirty=true;
+}
+function nextDay(){
+  S.day++;S.t=0;S.stats={rev:0,supply:0,other:0,served:0,angry:0};
+  S.nextOffer=rnd(12,22);S.nextEvent=rnd(35,60);S.modal=null;S.paused=false;dirty=true;
+}
+
+function tick(dt){
+  S.t+=dt;
+  for(const k of['ad','rain','rush','broken'])if(S[k]>0){S[k]-=dt;if(S[k]<=0){S[k]=0;dirty=true}}
+  if(S.day===1&&S.t>=2&&S.uid===1)addCustomer();
+  if(Math.random()<rate()*dt){
+    if(waiting().filter(c=>c.kind!=='bday').length<S.slots)addCustomer();
+  }
+  for(const c of S.customers){
+    if(c.out){c.out+=dt;continue}
+    c.pat-=dt;if(c.pat<=0)leave(c);
+  }
+  if(S.customers.some(c=>c.out>1.1)){S.customers=S.customers.filter(c=>!(c.out>1.1));dirty=true}
+  if(S.broken<=0)S.ovens.forEach((p,i)=>{
+    if(!p)return;p.t+=dt;
+    if(p.t>=S.bake&&S.ready.length<4){S.ready.push({id:S.uid++,top:p.top});S.ovens[i]=null;dirty=true}
+  });
+  for(const d of S.deliveries)d.t-=dt;
+  if(S.deliveries.some(d=>d.t<=0)){
+    for(const d of S.deliveries)if(d.t<=0){for(const k in d.items)S.stock[k]=(S.stock[k]||0)+d.items[k];toast('המשלוח הגיע: '+d.label)}
+    S.deliveries=S.deliveries.filter(d=>d.t>0);dirty=true;
+  }
+  if(S.owned.cook){S.cookT+=dt;if(S.cookT>=4)cookWork()}
+  if(S.owned.waiter){S.waiterT+=dt;if(S.waiterT>=1.5){S.waiterT=0;for(const c of waiting())if(serve(c,1))break}}
+  if(S.offer){S.offer.t-=dt;if(S.offer.t<=0)skipOffer()}
+  else{S.nextOffer-=dt;if(S.nextOffer<=0)newOffer()}
+  S.nextEvent-=dt;if(S.nextEvent<=0){S.nextEvent=rnd(40,70);randomEvent()}
+  checkGoal();
+  if(S.t>=DAY)endDay();
+}
+
+/* ---------- ציור ---------- */
+function pizza(p,size,baked){
+  const pos=[[50,30],[30,55],[70,55],[45,72],[58,48]];
+  let h='<div class="pz'+(baked?' baked':'')+'" style="--s:'+size+'px">';
+  if(p.sauce!==0)h+='<i class="sa"></i>';
+  if(p.cheese!==0)h+='<i class="ch"></i>';
+  if(p.top)h+=pos.map(q=>'<span class="tp" style="left:'+q[0]+'%;top:'+q[1]+'%">'+TOP[p.top].e+'</span>').join('');
+  return h+'</div>';
+}
+const orderName=t=>t?'עם '+TOP[t].n:'מרגריטה';
+function drawQueue(){
+  let h='';
+  const normal=S.customers.filter(c=>c.kind!=='bday').length;
+  for(const c of S.customers){
+    if(c.out){h+='<div class="cust done '+(c.ok?'ok':'no')+'">'+c.msg+'</div>';continue}
+    const can=S.ready.some(p=>p.top===c.top);
+    h+='<button class="cust'+(c.fresh?' new':'')+(can?' can':'')+(c.kind?' vip':'')+'" data-act="serve:'+c.id+'" aria-label="להגיש ללקוח: '+orderName(c.top)+'">'+
+      '<span class="face">'+c.face+'</span>'+
+      '<span class="ord">'+pizza({top:c.top},30,1)+'<span>'+orderName(c.top)+(c.qty>1?' ×'+c.qty:'')+'</span></span>'+
+      '<span class="pat"><i data-pat="'+c.id+'"></i></span>'+
+      '<span class="note">'+(c.kind==='critic'?'מבקר מסעדות':c.kind==='bday'?'יום הולדת':can?'לחצו להגיש':'מחכה')+'</span></button>';
+    c.fresh=0;
+  }
+  for(let i=normal;i<S.slots;i++)h+='<div class="seat">מקום פנוי</div>';
+  $('#queue').innerHTML=h;
+}
+function drawKitchen(){
+  const b=S.bench, st=S.stock, freeOven=S.ovens.includes(null)&&S.broken<=0;
+  const step=!b?'dough':!b.sauce?'sauce':!b.cheese?'cheese':'bake';
+  const ing=(k,label,ok)=>'<button class="btn'+(step===k&&ok?' next':'')+'" data-act="ing:'+k+'"'+(ok?'':' disabled')+'>'+label+' <small class="num">'+st[k]+'</small></button>';
+  let h='<div class="zone"><h2>משטח עבודה</h2><div class="board"><div class="plate">'+(b?pizza(b,84):'')+'</div><div class="ings">'+
+    ing('dough','בצק',!b&&st.dough>0)+ing('sauce','רוטב',!!b&&!b.sauce&&st.sauce>0)+ing('cheese','גבינה',!!b&&!!b.sauce&&!b.cheese&&st.cheese>0);
+  for(const k of S.unlocked)h+='<button class="btn" data-act="ing:'+k+'"'+(b&&b.cheese&&!b.top&&st[k]>0?'':' disabled')+'>'+TOP[k].e+' '+TOP[k].n+' <small class="num">'+(st[k]||0)+'</small></button>';
+  h+='</div></div><div class="ings"><button class="btn go" data-act="ing:bake"'+(b&&b.cheese&&freeOven?'':' disabled')+'>לתנור</button>'+
+    '<button class="btn ghost" data-act="ing:trash"'+(b?'':' disabled')+'>לזרוק</button></div>'+
+    '<p>'+(S.owned.cook?'הטבח מכין פיצות לבד. אפשר לעזור לו.':'בצק, רוטב, גבינה, ואז תוספת אם הלקוח ביקש.')+'</p></div>';
+  h+='<div class="zone"><h2>תנור</h2><div class="slots">';
+  S.ovens.forEach((p,i)=>{h+='<div class="slot'+(p?' hot':'')+(S.broken>0?' broken':'')+'">'+(p?pizza(p,44,1)+'<div class="bar"><i data-oven="'+i+'"></i></div>':S.broken>0?'מקולקל':'פנוי')+'</div>'});
+  h+='</div>';
+  if(S.broken>0)h+='<button class="btn go" data-act="fix"'+(S.money>=FIX_COST?'':' disabled')+'>תיקון מיד · '+FIX_COST+' ₪</button><p>בלי תיקון התנור יחזור לעבוד בעוד <span data-cd="broken"></span> שנ׳.</p>';
+  h+='</div><div class="zone"><h2>פיצות מוכנות</h2><div class="shelf">';
+  for(const p of S.ready)h+='<div class="rdy">'+pizza(p,56,1)+'<button data-act="toss:'+p.id+'" aria-label="לזרוק פיצה">×</button></div>';
+  h+='</div><p>'+(S.ready.length?'לחצו על לקוח שהזמין אותה.':'פיצות שיוצאות מהתנור מחכות כאן.')+'</p></div>';
+  $('#kitchen').innerHTML=h;
+}
+function drawOffice(){
+  const st=S.stock, pf=priceF();
+  let h='<h2>ניהול העסק</h2><section><div class="stock">';
+  for(const k in BASE)h+='<div class="'+(st[k]<=2?'low':'')+'">'+BASE[k]+'<b class="num">'+st[k]+'</b></div>';
+  for(const k of S.unlocked)h+='<div class="'+((st[k]||0)<=1?'low':'')+'">'+TOP[k].n+'<b class="num">'+(st[k]||0)+'</b></div>';
+  h+='</div><button class="btn" data-act="order:base"'+(S.money>=BASE_PACK?'':' disabled')+'><span>להזמין מצרכי בסיס ×10</span><span class="num">'+BASE_PACK+' ₪</span></button>';
+  for(const k of S.unlocked)h+='<button class="btn" data-act="order:'+k+'"'+(S.money>=TOP_PACK?'':' disabled')+'><span>להזמין '+TOP[k].n+' ×8</span><span class="num">'+TOP_PACK+' ₪</span></button>';
+  S.deliveries.forEach((d,i)=>h+='<p class="note">משלוח בדרך ('+d.label+'): עוד <span data-del="'+i+'"></span> שנ׳</p>');
+  if(!S.owned.fridge)h+='<p class="note">בלי מקרר, כשליש מהמצרכים מתקלקל כל לילה.</p>';
+  h+='</section><section><div class="price"><button class="btn" data-act="price:-2" aria-label="להוריד מחיר">−</button><b class="num">'+S.price+' ₪</b><button class="btn" data-act="price:2" aria-label="להעלות מחיר">+</button></div>'+
+    '<p class="note">מחיר פיצה. במחיר הזה: '+(pf>1.15?'הרבה לקוחות':pf>.7?'קצב לקוחות רגיל':pf>.35?'מעט לקוחות':'כמעט אף אחד לא יבוא')+'.</p></section>';
+  h+='<section><button class="btn go" data-act="ad"'+(S.money>=AD_COST&&S.ad<=0?'':' disabled')+'><span>'+(S.ad>0?'פרסום פעיל':'לחלק עלונים')+'</span><span class="num">'+(S.ad>0?'<span data-cd="ad"></span> שנ׳':AD_COST+' ₪')+'</span></button>'+
+    '<p class="note">יותר לקוחות למשך 45 שניות. משתלם רק אם מספיקים לשרת אותם.</p></section>';
+  if(S.level===4&&!S.won)h+='<section><button class="btn go" data-act="branch"'+(S.money>=BRANCH?'':' disabled')+'><span>לפתוח סניף שני</span><span class="num">3,000 ₪</span></button></section>';
+  const names={fast:'תנור אבן',cook:'טבח',waiter:'מלצרית',fridge:'מקרר',sign:'שלט ניאון',scooter:'שליח',expand:'הרחבה',statue:'פסל זהב'};
+  h+='<section><div class="chips"><span>'+S.ovens.length+' תנורים</span><span>'+S.slots+' מקומות</span>';
+  for(const k in S.owned)if(names[k])h+='<span>'+names[k]+'</span>';
+  h+='</div><p class="note">כל ערב משלמים: שכירות '+rent()+' ₪'+(wages()?' ומשכורות '+wages()+' ₪':'')+'.</p></section>';
+  $('#office').innerHTML=h;
+}
+function drawOffer(){
+  const of=S.offer;if(!of){$('#offer').innerHTML='';return}
+  const o=OFFERS.find(x=>x.key===of.key);
+  let text=o.text;
+  if(o.key==='topping'){const k=TOP_ORDER[S.unlocked.length];text='מוסיפים '+TOP[k].n+' '+TOP[k].e+' לתפריט. לקוחות ישלמו יותר על פיצה עם תוספת.'}
+  $('#offer').innerHTML='<div class="card"><h3>'+o.title+(of.sale?' <span class="sale">מבצע</span>':'')+'</h3><p>'+text+'</p><div class="bar"><i data-offer></i></div><div class="row">'+
+    '<button class="btn" data-act="take"'+(S.money>=of.price?'':' disabled')+'>'+(of.price?'לקנות · '+of.price+' ₪':'לקבל את ההזמנה')+'</button>'+
+    '<button class="btn ghost" data-act="skip">לא תודה</button></div>'+(S.money<of.price?'<p>אין מספיק כסף בקופה.</p>':'')+'</div>';
+}
+function drawModal(){
+  const m=S.modal, el=$('#modal');
+  el.classList.toggle('on',!!m);if(!m){el.innerHTML='';return}
+  const sign=n=>(n>0?'+':n<0?'−':'')+Math.abs(n)+' ₪';
+  let h='<div class="sheet">';
+  if(m.type==='start'){
+    h+='<h2>פותחים פיצרייה</h2><p>יש לכם 500 ₪, תנור אחד ושלושה מקומות. המטרה: לגדול מדוכן קטן לרשת פיצריות בלי שהכסף ייגמר.</p><ul>'+
+      '<li>מכינים פיצה: בצק, רוטב, גבינה, תוספת אם ביקשו, ולתנור.</li><li>כשהפיצה מוכנה, לוחצים על הלקוח שהזמין אותה.</li>'+
+      '<li>מזמינים מצרכים לפני שנגמרים. המשלוח לוקח זמן.</li><li>מדי פעם קופצת הצעה. יש כמה שניות להחליט, ולא כל הצעה משתלמת.</li></ul>'+
+      '<label for="nameinp">איך קוראים לפיצרייה שלכם?</label><input id="nameinp" maxlength="24" value="'+esc(S.name)+'">'+
+      '<button class="btn" data-act="start">'+(saved?'להתחיל משחק חדש':'לפתוח את הדלתות')+'</button>'+
+      (saved?'<button class="btn" style="background:var(--basil)" data-act="load">להמשיך את '+esc(saved.name)+' (יום '+saved.day+', '+saved.money+' ₪)</button>':'');
+  }else if(m.type==='pause'){
+    h+='<h2>הפסקה</h2><p>הפיצרייה מחכה לכם.</p><button class="btn" data-act="resume">להמשיך</button><button class="btn ghost" data-act="restart">להתחיל משחק חדש</button>';
+  }else if(m.type==='win'){
+    h+='<h2>יש לכם רשת!</h2><p>פתחתם סניף שני של '+esc(S.name)+' ביום '+S.day+'. מעכשיו אפשר להמשיך לשחק ולשבור שיאים.</p><button class="btn" data-act="resume">להמשיך לשחק</button>';
+  }else{
+    h+='<h2>'+(m.type==='over'?'פשיטת רגל':'סוף יום '+S.day)+'</h2>'+
+      '<table class="bill"><tr><td>מכירות ('+m.served+' לקוחות)</td><td>'+sign(m.rev)+'</td></tr>'+
+      '<tr><td>מצרכים</td><td>'+sign(-m.supply)+'</td></tr>'+(m.other?'<tr><td>שדרוגים ופרסום</td><td>'+sign(-m.other)+'</td></tr>':'')+
+      '<tr><td>שכירות</td><td>'+sign(-m.rent)+'</td></tr>'+(m.wages?'<tr><td>משכורות</td><td>'+sign(-m.wages)+'</td></tr>':'')+
+      '<tr class="sum"><td>'+(m.profit>=0?'רווח':'הפסד')+'</td><td class="'+(m.profit>=0?'pos':'neg')+'">'+sign(m.profit)+'</td></tr></table>'+
+      '<p>בקופה: <b class="num">'+S.money+' ₪</b>. דירוג: '+S.stars.toFixed(1)+' כוכבים.'+(m.angry?' '+m.angry+' לקוחות הלכו כועסים.':'')+(m.spoiled?' '+m.spoiled+' מנות מצרכים התקלקלו בלילה.':'')+'</p>';
+    if(m.type==='over')h+='<p class="neg">הקופה במינוס יומיים ברצף, והבנק סגר את הפיצרייה. החזקתם '+S.day+' ימים.</p><button class="btn" data-act="restart">לנסות שוב</button>';
+    else h+=(S.debt?'<p class="neg">הקופה במינוס! אם גם מחר תסיימו במינוס, הפיצרייה נסגרת.</p>':'')+'<button class="btn" data-act="next">ליום הבא</button>';
+  }
+  el.innerHTML=h+'</div>';
+}
+function draw(){
+  if(dirty){dirty=false;drawQueue();drawKitchen();drawOffice();drawOffer();drawModal();
+    $('#pname').textContent=S.name||'הפיצרייה';$('#lvl').textContent='שלב '+Math.min(S.level,5)+': '+LEVELS[S.level-1];
+    $('#weather').textContent=S.rush>0?'גל לקוחות':S.rain>0?'גשם':S.ad>0?'פרסום פעיל':'יום רגיל';
+  }
+  $('#money').textContent=S.money.toLocaleString('en')+' ₪';
+  $('#starfill').style.width=(S.stars/5*100)+'%';$('#starnum').textContent=S.stars.toFixed(1);
+  const mins=Math.floor(S.t/DAY*72)*10;
+  $('#clock').textContent=String(11+Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
+  $('#daylbl').textContent='יום '+S.day;$('#daybar').style.width=(S.t/DAY*100)+'%';
+  const g=goal();$('#goaltxt').textContent='היעד: '+g.txt;$('#goalbar').style.width=clamp(g.p,0,1)*100+'%';
+  for(const c of S.customers){const e=document.querySelector('[data-pat="'+c.id+'"]');if(e){const r=c.pat/c.max;e.style.width=r*100+'%';e.className=r<.3?'low':r<.6?'mid':''}}
+  S.ovens.forEach((p,i)=>{const e=document.querySelector('[data-oven="'+i+'"]');if(e&&p)e.style.width=clamp(p.t/S.bake,0,1)*100+'%'});
+  S.deliveries.forEach((d,i)=>{const e=document.querySelector('[data-del="'+i+'"]');if(e)e.textContent=Math.ceil(d.t)});
+  document.querySelectorAll('[data-cd]').forEach(e=>e.textContent=Math.ceil(S[e.dataset.cd]));
+  const ob=document.querySelector('[data-offer]');if(ob&&S.offer)ob.style.width=(S.offer.t/S.offer.max*100)+'%';
+}
+function toast(msg,big){
+  const e=document.createElement('div');e.className='toast'+(big?' big':'');e.textContent=msg;
+  $('#toasts').appendChild(e);setTimeout(()=>e.remove(),big?3600:2600);
+  while($('#toasts').children.length>3)$('#toasts').firstChild.remove();
+}
+function flashMoney(){const m=$('#money');m.classList.remove('up');void m.offsetWidth;m.classList.add('up')}
+
+/* ---------- קלט ---------- */
+function act(a){
+  const [k,v]=a.split(':');
+  if(k==='start'){S.name=($('#nameinp').value||'').trim()||'הפיצרייה שלנו';S.modal=null;S.paused=false}
+  else if(k==='restart'){const n=S.name;saved=loadSave();S=fresh(n)}
+  else if(k==='load'){if(saved){S=saved;saved=null;if(!S.modal){S.paused=true;S.modal={type:'pause'}}}}
+  else if(k==='pause'){if(!S.modal){S.paused=true;S.modal={type:'pause'}}}
+  else if(k==='resume'){S.modal=null;S.paused=false}
+  else if(k==='next')nextDay();
+  else if(S.paused)return;
+  else if(k==='serve'){const c=S.customers.find(c=>c.id==v&&!c.out);if(c)serve(c)}
+  else if(k==='ing')benchAct(v);
+  else if(k==='toss')S.ready=S.ready.filter(p=>p.id!=v);
+  else if(k==='order')order(v);
+  else if(k==='price')setPrice(+v);
+  else if(k==='ad')advertise();
+  else if(k==='fix'){if(S.broken>0&&S.money>=FIX_COST){spend(FIX_COST,'other');S.broken=0}}
+  else if(k==='take')takeOffer();
+  else if(k==='skip')skipOffer();
+  else if(k==='branch')buyBranch();
+  dirty=true;draw();save();
+}
+let mouseDown=0;
+function target(e){const b=e.target.closest&&e.target.closest('[data-act]');return b&&!b.disabled?b:null}
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const b=target(e);if(b){mouseDown=performance.now();act(b.dataset.act)}});
+document.addEventListener('click',e=>{if(performance.now()-mouseDown<600)return;const b=target(e);if(b)act(b.dataset.act)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nameinp')act('start')});
+
+function start(){
+  saved=loadSave();
+  S=fresh(saved?saved.name:'');
+  dirty=true;draw();
+  let last=performance.now();
+  setInterval(()=>{
+    const now=performance.now(), dt=Math.min((now-last)/1000,.25);last=now;
+    if(!S.paused){tick(dt);saveT+=dt;if(saveT>=5){saveT=0;save()}}
+    draw();
+  },100);
+}
+start();
+</script>
+</body>
+</html>
